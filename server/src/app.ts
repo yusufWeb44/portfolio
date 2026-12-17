@@ -52,24 +52,38 @@ const allowedOrigins = [
   process.env.CLIENT_URL?.replace(/\/$/, ''),
 ].filter(Boolean) as string[];
 
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
-      const isVercelPreview = /^https:\/\/portfolio-portfolio-main.*\.vercel\.app$/.test(origin);
-      if (allowedOrigins.includes(origin) || isVercelPreview) {
-        return callback(null, true);
-      }
-      if (process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
-        return callback(null, true);
-      }
-      const corsError = new Error('Blocked by CORS policy') as Error & { status?: number };
-      corsError.status = 403;
-      return callback(corsError);
-    },
-    credentials: true,
-  })
-);
+const publicKnowledgeCors = cors({
+  origin: '*',
+  methods: ['GET', 'HEAD', 'OPTIONS'],
+  credentials: false,
+});
+
+const strictCors = cors({
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    const isVercelPreview = /^https:\/\/portfolio-portfolio-main.*\.vercel\.app$/.test(origin);
+    if (allowedOrigins.includes(origin) || isVercelPreview) {
+      return callback(null, true);
+    }
+    if (process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+      return callback(null, true);
+    }
+    const corsError = new Error('Blocked by CORS policy') as Error & { status?: number };
+    corsError.status = 403;
+    return callback(corsError);
+  },
+  credentials: true,
+});
+
+app.use((req, res, next) => {
+  if (
+    req.path === '/api/knowledge' &&
+    (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS')
+  ) {
+    return publicKnowledgeCors(req, res, next);
+  }
+  return strictCors(req, res, next);
+});
 
 // 3. Payload size limiting against Denial-of-Service (DoS)
 app.use(express.json({ limit: '1mb' }));

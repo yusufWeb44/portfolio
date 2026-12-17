@@ -12,6 +12,7 @@ import {
   getSocialLinks, createSocialLink, updateSocialLink, deleteSocialLink
 } from '../controllers/portfolioController';
 import { getAbout, updateAbout } from '../controllers/aboutController';
+import { getKnowledge } from '../controllers/knowledgeController';
 import { getFooter, updateFooter } from '../controllers/footerController';
 import {
   getWorkflowSteps, createWorkflowStep, updateWorkflowStep,
@@ -31,6 +32,9 @@ import {
 } from '../controllers/translationController';
 
 const router = express.Router();
+
+// AI Knowledge & Authority (Public read-only)
+router.get('/knowledge', getKnowledge);
 
 // Settings
 router.route('/settings')
