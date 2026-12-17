@@ -3,7 +3,9 @@ import {
   Mail,
   Globe,
   MapPin,
+  ArrowUpRight,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import {
   GithubIcon,
   LinkedinIcon,
@@ -710,7 +712,7 @@ const Home = () => {
               </p>
 
               {/* 3. Action Buttons */}
-              <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto">
+              <div className="mt-7 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3 w-full sm:w-auto">
                 <a
                   href={
                     (() => {
@@ -764,6 +766,21 @@ const Home = () => {
                   <Mail size={16} strokeWidth={1.5} className="!text-foreground" />
                   <span className="!text-foreground">{t('contact.sendEmail', isAr ? 'إرسال بريد إلكتروني' : 'Send an Email')}</span>
                 </a>
+
+                <Link
+                  to="/contact"
+                  className={cn(
+                    buttonVariants({ variant: 'secondary', size: 'default' }),
+                    "w-full max-w-[13.75rem] sm:max-w-none sm:w-auto bg-slate-50 dark:bg-white/[0.05] hover:bg-white dark:hover:bg-white/[0.09]",
+                    "border-slate-200/90 dark:border-white/15 hover:border-slate-300 dark:hover:border-white/25",
+                    "!text-foreground hover:!text-foreground dark:hover:!text-foreground",
+                    "[&_svg]:!text-foreground [&_span]:!text-foreground",
+                    "hover:shadow-xs transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98]"
+                  )}
+                >
+                  <span className="!text-foreground">{isAr ? 'أرسل طلب مشروع' : 'Send a Project Inquiry'}</span>
+                  <ArrowUpRight size={15} strokeWidth={1.5} className="!text-foreground rtl:-rotate-90" />
+                </Link>
               </div>
 
               {/* 4. Location Row */}

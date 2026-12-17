@@ -1,13 +1,21 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Helmet } from 'react-helmet-async';
-import { Mail, MapPin, Loader2, Send, CheckCircle, ArrowUpRight } from 'lucide-react';
+import { Mail, MapPin, Loader2, Send, CheckCircle, ArrowUpRight, Copy, Check } from 'lucide-react';
 import { z } from 'zod';
 import api from '../services/api';
 import { Input } from '../components/ui/Input';
 import { Textarea } from '../components/ui/Textarea';
 import { Button } from '../components/ui/Button';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useCopyText } from '../hooks/useCopyText';
+
+const INQUIRY_OPTIONS = [
+  { tag: 'Freelance / SaaS Project', labelEn: 'Freelance / SaaS Project', labelAr: 'مشروع حر / SaaS' },
+  { tag: 'Full-Time Role', labelEn: 'Full-Time Role', labelAr: 'وظيفة بدوام كامل' },
+  { tag: 'Technical Consultation', labelEn: 'Technical Consultation', labelAr: 'استشارة تقنية' },
+  { tag: 'General', labelEn: 'General', labelAr: 'استفسار عام' },
+] as const;
 
 interface Settings {
   name?: string;
@@ -31,6 +39,9 @@ const sanitizeClientText = (val: string): string => {
 const Contact = () => {
   const { t, currentLang } = useLanguage();
   const isAr = currentLang === 'ar';
+  const { copied: emailCopied, copyText: copyEmail } = useCopyText();
+
+  const [inquiryType, setInquiryType] = useState<string>('');
 
   const [formData, setFormData] = useState({
     name: '',
@@ -112,10 +123,15 @@ const Contact = () => {
     // 3. Sanitized & Secure Payload Dispatch
     setLoading(true);
     try {
+      const cleanSubject = sanitizeClientText(formData.subject);
+      const prefixedSubject = inquiryType
+        ? `[${inquiryType}] ${cleanSubject}`.slice(0, 150)
+        : cleanSubject;
+
       const sanitizedPayload = {
         name: sanitizeClientText(formData.name),
         email: formData.email.trim().toLowerCase(),
-        subject: sanitizeClientText(formData.subject),
+        subject: prefixedSubject,
         content: sanitizeClientText(formData.content),
         hp_company: formData.hp_company,
         clientTimestamp: mountedAt,
@@ -123,6 +139,7 @@ const Contact = () => {
 
       await api.post('/messages', sanitizedPayload);
       setSuccess(true);
+      setInquiryType('');
       setFormData({ name: '', email: '', subject: '', content: '', hp_company: '' });
     } catch (err: unknown) {
       const apiErr = err as { response?: { data?: { message?: string } } };
@@ -138,79 +155,104 @@ const Contact = () => {
   const displayName = isAr && settings?.nameAr ? settings.nameAr : (settings?.name ? settings.name.split(' ')[0] : 'Yusuf');
 
   return (
-    <div className="w-full bg-background min-h-screen">
+    <div className="w-full overflow-x-hidden bg-transparent min-h-screen">
       <Helmet>
         <title>{t('nav.contact', 'Contact')} | {displayName}</title>
         <meta name="description" content="Get in touch for new projects and opportunities." />
       </Helmet>
 
       {/* ── SPLIT LAYOUT ─────────────────────────────────── */}
-      <div className="min-h-screen grid lg:grid-cols-2">
+      <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-2">
 
         {/* Left — bold statement */}
         <motion.div
-          className="bg-foreground text-background flex flex-col justify-between p-10 md:p-16 pt-32 lg:pt-32 min-h-[50vh] lg:min-h-screen"
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+          className="bg-transparent text-foreground flex flex-col justify-between px-5 sm:px-8 md:px-12 lg:px-16 pt-20 sm:pt-24 lg:pt-28 pb-10 lg:pb-16 min-w-0 w-full lg:min-h-screen lg:border-e lg:border-border/50 dark:lg:border-white/[0.06]"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
         >
-          <div>
-
-            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold tracking-tighter leading-[1.05] text-balance mb-8">
+          <div className="min-w-0 w-full">
+            <h1
+              className={`text-[2.25rem] sm:text-5xl md:text-6xl lg:text-7xl font-bold text-foreground mb-5 sm:mb-8 ${
+                isAr
+                  ? 'leading-[1.4] tracking-normal'
+                  : 'leading-[1.05] tracking-tighter text-balance'
+              }`}
+            >
               {t('contact.directStatement', "Let's build something great together.")}
             </h1>
-            <p className="text-background/60 text-lg leading-relaxed max-w-sm">
+            <p className="text-muted-foreground text-base sm:text-lg leading-relaxed max-w-md">
               {t('contact.statementDesc', "Whether it's a new project, a full-time opportunity, or just a conversation — I'm open to it.")}
             </p>
           </div>
 
           {/* Contact info */}
-          <div className="space-y-6 mt-12">
-            <a
-              href={
-                (() => {
-                  const subject = encodeURIComponent(
-                    isAr
-                      ? 'استفسار بخصوص مشروع برمجي جديد'
-                      : 'Inquiry Regarding New Software Engineering Project'
-                  );
-                  const body = encodeURIComponent(
-                    isAr
-                      ? 'السلام عليكم ورحمة الله وبركاته،\n\nأود التواصل معك لمناقشة متطلبات مشروع برمجي جديد وبحث إمكانية التعاون الفني والجدول الزمني المقترح لتنفيذه.\n\nمع فائق التقدير والاحترام،'
-                      : 'Hello Yousef,\n\nI would like to get in touch to discuss the technical requirements, architecture, and timeline for an upcoming software project.\n\nBest regards,'
-                  );
-                  return `mailto:${email}?subject=${subject}&body=${body}`;
-                })()
-              }
-              className="group flex items-center gap-4 hover:text-background/70 transition-colors"
-            >
-              <div className="w-10 h-10 rounded-full border border-background/20 flex items-center justify-center group-hover:border-background/40 transition-colors">
-                <Mail size={16} />
-              </div>
-              <div>
-                <p className="text-xs text-background/40 font-medium mb-0.5">{t('contact.sendEmail', 'Email')}</p>
-                <p className="font-semibold text-sm">{email}</p>
-              </div>
-              <ArrowUpRight size={14} className="ml-auto opacity-40 group-hover:opacity-100 transition-opacity" />
-            </a>
+          <div className="space-y-5 sm:space-y-6 mt-8 sm:mt-12 min-w-0 w-full">
+            <div className="flex items-center gap-2.5 sm:gap-3 w-full min-w-0">
+              <a
+                href={
+                  (() => {
+                    const subject = encodeURIComponent(
+                      isAr
+                        ? 'استفسار بخصوص مشروع برمجي جديد'
+                        : 'Inquiry Regarding New Software Engineering Project'
+                    );
+                    const body = encodeURIComponent(
+                      isAr
+                        ? 'السلام عليكم ورحمة الله وبركاته،\n\nأود التواصل معك لمناقشة متطلبات مشروع برمجي جديد وبحث إمكانية التعاون الفني والجدول الزمني المقترح لتنفيذه.\n\nمع فائق التقدير والاحترام،'
+                        : 'Hello Yousef,\n\nI would like to get in touch to discuss the technical requirements, architecture, and timeline for an upcoming software project.\n\nBest regards,'
+                    );
+                    return `mailto:${email}?subject=${subject}&body=${body}`;
+                  })()
+                }
+                className="group flex flex-1 min-w-0 items-center gap-3 sm:gap-4 text-foreground hover:text-foreground/75 transition-colors"
+              >
+                <div className="w-10 h-10 shrink-0 rounded-full border border-border/80 dark:border-white/15 bg-card/50 dark:bg-white/[0.03] flex items-center justify-center group-hover:border-foreground/30 dark:group-hover:border-white/30 transition-colors">
+                  <Mail size={16} strokeWidth={1.5} />
+                </div>
+                <div className="flex-1 min-w-0 overflow-hidden">
+                  <p className="text-xs text-muted-foreground font-medium mb-0.5">{t('contact.sendEmail', 'Email')}</p>
+                  <p className="font-semibold text-sm truncate" dir="ltr">{email}</p>
+                </div>
+                <ArrowUpRight size={14} strokeWidth={1.5} className="shrink-0 text-muted-foreground opacity-60 group-hover:opacity-100 group-hover:text-foreground transition-opacity rtl:-rotate-90" />
+              </a>
+              <button
+                type="button"
+                onClick={() => copyEmail(email)}
+                aria-label={isAr ? 'نسخ البريد الإلكتروني' : 'Copy email address'}
+                className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border/80 dark:border-white/15 bg-card/60 dark:bg-white/[0.04] hover:border-foreground/30 dark:hover:border-white/30 text-xs font-mono text-foreground/80 hover:text-foreground transition-all duration-200 active:scale-[0.98] cursor-pointer"
+              >
+                {emailCopied ? (
+                  <>
+                    <Check size={13} strokeWidth={1.5} className="text-emerald-500" />
+                    <span className="text-emerald-600 dark:text-emerald-400">{isAr ? 'تم النسخ!' : 'Copied!'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy size={13} strokeWidth={1.5} />
+                    <span>{isAr ? 'نسخ' : 'Copy'}</span>
+                  </>
+                )}
+              </button>
+            </div>
 
-            <div className="flex items-center gap-4">
-              <div className="w-10 h-10 rounded-full border border-background/20 flex items-center justify-center">
-                <MapPin size={16} />
+            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+              <div className="w-10 h-10 shrink-0 rounded-full border border-border/80 dark:border-white/15 bg-card/50 dark:bg-white/[0.03] flex items-center justify-center text-foreground">
+                <MapPin size={16} strokeWidth={1.5} />
               </div>
-              <div>
-                <p className="text-xs text-background/40 font-medium mb-0.5">{t('common.remote', 'Location')}</p>
-                <p className="font-semibold text-sm">{location}</p>
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground font-medium mb-0.5">{t('common.remote', 'Location')}</p>
+                <p className="font-semibold text-sm text-foreground break-words">{location}</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-4">
-              <div className="w-10 h-10 rounded-full border border-background/20 flex items-center justify-center">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+              <div className="w-10 h-10 shrink-0 rounded-full border border-border/80 dark:border-white/15 bg-card/50 dark:bg-white/[0.03] flex items-center justify-center">
+                <CheckCircle size={16} strokeWidth={1.5} className="text-emerald-500" />
               </div>
-              <div>
-                <p className="text-xs text-background/40 font-medium mb-0.5">{isAr ? 'حالة التفرغ' : t('hero.greeting', 'Status')}</p>
-                <p className="font-semibold text-sm">{availability}</p>
+              <div className="min-w-0">
+                <p className="text-xs text-muted-foreground font-medium mb-0.5">{isAr ? 'حالة التفرغ' : t('hero.greeting', 'Status')}</p>
+                <p className="font-semibold text-sm text-foreground break-words">{availability}</p>
               </div>
             </div>
           </div>
@@ -218,10 +260,10 @@ const Contact = () => {
 
         {/* Right — form */}
         <motion.div
-          className="flex flex-col justify-center p-10 md:p-16 pt-12 lg:pt-32"
-          initial={{ opacity: 0, x: 20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.8, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+          className="flex flex-col justify-center px-5 sm:px-8 md:px-12 lg:px-16 pt-6 pb-16 sm:pt-10 lg:pt-28 lg:pb-16 min-w-0 w-full"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
         >
           <AnimatePresence mode="wait">
             {success ? (
@@ -230,23 +272,23 @@ const Contact = () => {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ duration: 0.5 }}
-                className="text-center py-20"
+                className="text-center py-16 sm:py-20"
               >
                 <div className="w-16 h-16 rounded-full bg-green-500/10 border border-green-500/30 flex items-center justify-center mx-auto mb-6">
                   <CheckCircle className="text-green-500" size={28} />
                 </div>
-                <h2 className="text-3xl font-bold tracking-tighter mb-4">{t('contact.successTitle', 'Message Sent Successfully!')}</h2>
+                <h2 className={`text-2xl sm:text-3xl font-bold mb-4 ${isAr ? 'leading-[1.35] tracking-normal' : 'tracking-tighter'}`}>{t('contact.successTitle', 'Message Sent Successfully!')}</h2>
                 <p className="text-muted-foreground mb-8">{t('contact.successMessage', "Thank you for reaching out. I'll get back to you within 24 hours.")}</p>
                 <Button onClick={() => setSuccess(false)} variant="brand-outline" className="h-9 px-5 rounded-full">
                   {t('contact.sendAnother', 'Send another message')}
                 </Button>
               </motion.div>
             ) : (
-              <motion.div key="form" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                <h2 className="text-3xl font-bold tracking-tighter mb-2">{t('contact.formTitle', 'Send a Direct Message')}</h2>
-                <p className="text-muted-foreground mb-10">{t('contact.subtitle', "Whether you need a full-stack application, a custom API, or a mobile app — I'm ready to bring your vision to life.")}</p>
+              <motion.div key="form" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="min-w-0 w-full">
+                <h2 className={`text-2xl sm:text-3xl font-bold mb-2 ${isAr ? 'leading-[1.35] tracking-normal' : 'tracking-tighter'}`}>{t('contact.formTitle', 'Send a Direct Message')}</h2>
+                <p className="text-muted-foreground mb-8 sm:mb-10">{t('contact.subtitle', "Whether you need a full-stack application, a custom API, or a mobile app — I'm ready to bring your vision to life.")}</p>
 
-                <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+                <form onSubmit={handleSubmit} className="relative space-y-5" noValidate>
                   {/* Honeypot field: strictly hidden from human view, traps automated spam scrapers */}
                   <div
                     className="absolute -left-[9999px] opacity-0 pointer-events-none h-0 w-0 overflow-hidden"
@@ -263,6 +305,35 @@ const Contact = () => {
                       tabIndex={-1}
                       autoComplete="off"
                     />
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="block text-sm font-medium">
+                      {isAr ? 'نوع الاستفسار' : 'Inquiry Type'}{' '}
+                      <span className="text-xs font-normal text-muted-foreground">
+                        ({isAr ? 'اختياري' : 'optional'})
+                      </span>
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {INQUIRY_OPTIONS.map((option) => {
+                        const isSelected = inquiryType === option.tag;
+                        return (
+                          <button
+                            key={option.tag}
+                            type="button"
+                            onClick={() => setInquiryType(isSelected ? '' : option.tag)}
+                            aria-pressed={isSelected}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all duration-200 active:scale-[0.98] cursor-pointer ${
+                              isSelected
+                                ? 'border-emerald-500/60 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                : 'border-border/80 bg-card/50 dark:bg-white/[0.03] text-muted-foreground hover:text-foreground hover:border-border'
+                            }`}
+                          >
+                            {isAr ? option.labelAr : option.labelEn}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <div className="grid sm:grid-cols-2 gap-4">
