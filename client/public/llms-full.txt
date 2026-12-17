@@ -1,0 +1,98 @@
+ح# AUBI — Yousef Ayoubi (Full Engineering Profile)
+
+## Identity & Contact
+
+- **Name:** Yousef Ayoubi
+- **Brand / Alias:** AUBI (`yusufWeb44`)
+- **Role:** Computer Engineer & Full-Stack Developer
+- **Location:** Istanbul, Türkiye
+- **Education:** B.Sc. in Computer Engineering, Biruni University (Istanbul, Türkiye — 2023–Present)
+- **Languages:** English, Arabic, Turkish
+- **Website:** https://aubi.dev/
+- **Contact Page:** https://aubi.dev/contact
+- **GitHub:** https://github.com/yusufWeb44
+- **LinkedIn:** https://www.linkedin.com/in/yousef-ayoubi-2a29a93b6/
+
+## Summary
+
+Yousef Ayoubi (AUBI) is a Computer Engineer and Full-Stack Developer based in Istanbul, Türkiye, focused on architecting and shipping reliable, production-grade web applications, custom CRM/ERP operational platforms, SaaS products, and high-performance REST & GraphQL APIs. Available both for full-time software engineering roles and for freelance, consulting, or contract product development engagements. His engineering approach pairs grounded computer engineering fundamentals (algorithms, relational normalization, system design, SOLID OOP) with responsive, accessible UI engineering across bilingual (English LTR / Arabic RTL) experiences.
+
+## Technical Stack
+
+- **Frontend:** React, Next.js, TypeScript, JavaScript (ES6+), Tailwind CSS, HTML5, CSS3, Framer Motion, GSAP, Lenis Smooth Scroll, Technical SEO & Core Web Vitals Optimization
+- **Backend:** Node.js, Express.js, Nest.js, ASP.NET Core MVC (C#), Java, REST APIs, GraphQL, JWT Authentication, Two-Factor Authentication (TOTP), Role-Based Access Control (RBAC)
+- **Databases & Caching:** MySQL (TiDB Cloud), PostgreSQL, Microsoft SQL Server, MongoDB, Prisma ORM, Entity Framework Core, Redis, Relational Database Design & Query Optimization
+- **Mobile:** Flutter, Dart (Bloc architecture), React Native
+- **AI & Computer Vision:** TÜBİTAK 2209-A R&D (CityGuard), Prompt Engineering, Structured LLM Workflow Integration
+- **Infrastructure & Tools:** Docker, Git & GitHub, CI/CD, Vercel, Render, Cloudinary, Postman, Linux / VPS Deployment
+- **Design:** Figma (Wireframing, Interactive Prototypes, Design Systems), Bilingual RTL/LTR Interfaces
+
+## Services Offered
+
+- **Full-Stack Web Engineering:** End-to-end web applications with React, Next.js, Node.js, Express, and Laravel/ASP.NET backends focused on performance, maintainability, and production reliability.
+- **Custom CRM & Dashboard Systems:** Tailored enterprise CRM modules and analytics dashboards featuring granular RBAC authorization, automated business workflows, and real-time operational metrics.
+- **Technical SEO & Web Speed Optimization:** Optimizing Core Web Vitals, Largest Contentful Paint (LCP), Cumulative Layout Shift (CLS), semantic HTML, XML sitemaps, structured JSON-LD data, and Lighthouse performance.
+- **Cross-Platform Mobile Apps:** Native-performance iOS and Android applications built with Flutter and Dart using clean architecture and Bloc state management.
+- **Database Architecture & Optimization:** Entity-Relationship modeling, schema normalization, indexing strategies, and SQL query tuning for MySQL and PostgreSQL.
+- **Codebase Audit & Quality Refactoring:** Identifying performance and security bottlenecks, resolving technical debt, and refactoring legacy codebases for long-term scalability.
+
+## Detailed Projects
+
+### 1. AUBI — Developer Portfolio & Custom CMS
+- **Canonical URL:** https://aubi.dev/
+- **Category:** Full-Stack Web Application & CMS
+- **Role:** System Architecture & Full-Stack Development
+- **Stack:** React, TypeScript, Tailwind CSS, Vite, Framer Motion, GSAP, Node.js, Express, Prisma ORM, MySQL (TiDB Cloud), Cloudinary
+- **Overview:** Designed and engineered a bilingual (English LTR / Arabic RTL) portfolio platform backed by a custom admin CMS. Includes modular content control (hero, about, workflow, projects, skills, experience, certificates, services, FAQs, reviews, SEO, translations), TOTP two-factor admin security, route-based code splitting, and GPU-composited motion choreography.
+
+### 2. VecMenu — Multi-Tenant QR Digital Menu SaaS
+- **Live URL:** https://vecmenu.com
+- **Repository:** https://github.com/yusufWeb44/QR_Menu_System
+- **Category:** SaaS Platform
+- **Role:** Co-Founder & Lead Frontend Developer
+- **Stack:** React, TypeScript, Node.js, Express, MySQL
+- **Overview:** Co-founded and shipped VecMenu from initial concept to live production. Built a multi-tenant restaurant SaaS platform with real-time digital menu customization, instant QR code generation, localized multilingual menus, modular frontend architecture, and query optimization for restaurant operators and diners.
+
+### 3. CityGuard (TÜBİTAK 2209-A)
+- **Category:** AI & Computer Vision Research Project
+- **Program:** TÜBİTAK 2209-A University Students Research Projects Support Program
+- **Overview:** Applied Artificial Intelligence and Computer Vision project developed under the TÜBİTAK 2209-A undergraduate research program.
+
+### 4. E4tiq Academy
+- **Category:** Full-Stack EdTech Platform, 2026
+- **Role:** Lead Frontend Developer & Technical Service Provider
+- **Stack:** Next.js, TypeScript, Nest.js, Prisma, PostgreSQL
+- **Overview:** Engineered the complete frontend of E4tiq Academy and serve as an active technical mentor and service provider on the platform — delivering live coding bootcamps, corporate training, and 1-on-1 engineering consultations. Built a high-performance, bilingual (RTL/LTR) interface with seamless dark/light theme switching.
+
+### 5. AnimePlus
+- **Live URL:** https://anime-plus-8y7s.onrender.com/
+- **Repository:** https://github.com/yusufWeb44/Anime_Plus
+- **Category:** Full-Stack Web Application
+- **Role:** Full-Stack Developer & Database Architect
+- **Stack:** Node.js, Express, MySQL, HTML, CSS, JavaScript, External API Synchronization (AniList)
+- **Overview:** Built a full-stack web platform backed by Node.js, Express, and MySQL enabling users to discover trending series, view trailers and ratings, and maintain personalized watchlists synced continuously with external APIs.
+
+### 6. Genetic Algorithm TSP Solver
+- **Repository:** https://github.com/yusufWeb44/genetic-algorithm-tsp-java
+- **Category:** Algorithms & Evolutionary Optimization
+- **Stack:** Java, Object-Oriented Design, Evolutionary Computation
+- **Overview:** Implemented a Java evolutionary computing solver for the Traveling Salesman Problem (TSP) evolving candidate route populations across generations using fitness evaluation, crossover operators, mutation strategies, and local search optimization to converge toward near-optimal shortest tours.
+
+### 7. Custom Enterprise CRM System
+- **Category:** Enterprise CRM & Business Operations Platform
+- **Role:** Full-Stack & Systems Engineer
+- **Stack:** React, Next.js, TypeScript, Node.js, Express, MySQL / PostgreSQL, RBAC, REST & GraphQL APIs
+- **Overview:** Architected full-stack enterprise CRM platforms and operational dashboards featuring role-based access control (RBAC), custom relational database schemas, automated business workflows, and AI-assisted productivity metrics tailored to measurable operational outcomes.
+
+### 8. Gym Management System
+- **Repository:** https://github.com/yusufWeb44/Gym-Management-System
+- **Category:** Full-Stack Web Application, 2024
+- **Role:** Full-Stack Architecture & ASP.NET Core Development
+- **Stack:** C#, ASP.NET Core MVC, Entity Framework Core, SQL Server, Chart.js, Bootstrap
+- **Overview:** A full-stack web application to streamline gym operations and deliver actionable insights for administrators, including CRUD management for members, trainers, subscription plans, and fitness programs, a smart analytics dashboard powered by Chart.js, trainer workload distribution, and real-time subscription status alerts (Active, Expiring, Expired) under secure admin-only authentication.
+
+## Contact & Profiles
+
+- **Direct Contact Form:** https://aubi.dev/contact
+- **GitHub:** https://github.com/yusufWeb44
+- **LinkedIn:** https://www.linkedin.com/in/yousef-ayoubi-2a29a93b6/

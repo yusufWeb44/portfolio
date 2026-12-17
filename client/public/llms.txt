@@ -1,0 +1,34 @@
+# AUBI — Yousef Ayoubi
+
+> Portfolio and engineering profile of Yousef Ayoubi (AUBI / yusufWeb44), a Computer Engineer and Full-Stack Developer based in Istanbul, Türkiye, available for full-stack software engineering roles and freelance or SaaS engagements.
+
+## Core Pages
+
+- [About](https://aubi.dev/about): Engineering background, clean-architecture principles, and core technology stack.
+- [Workflow](https://aubi.dev/#workflow): Five-stage development methodology from requirement discovery and system design to deployment and support.
+- [Projects](https://aubi.dev/projects): Showcase of production web applications, custom SaaS platforms, and engineering case studies.
+- [Skills](https://aubi.dev/skills): Interactive overview of frontend, backend, database, mobile, DevOps, and architecture skills.
+- [Experience](https://aubi.dev/experience): Academic background at Biruni University, industry roles, and verified technical credentials.
+- [Services](https://aubi.dev/services): End-to-end web development, custom CRM & dashboard systems, technical SEO, mobile apps, and database engineering services.
+- [FAQ](https://aubi.dev/#faq): Answers covering project scope, timelines, core stack, freelance availability, and collaboration workflow.
+- [Reviews](https://aubi.dev/#reviews): Endorsements and feedback from founders, product leads, and engineering collaborators.
+- [Contact](https://aubi.dev/contact): Direct inquiry form, email, availability status, and professional channels.
+
+## Featured Projects
+
+- [AUBI Portfolio & Custom CMS](https://aubi.dev/): Bilingual (English/Arabic, LTR/RTL) developer portfolio and custom full-stack CMS built with React, TypeScript, Tailwind CSS, Node.js, Express, Prisma ORM, and MySQL.
+- [VecMenu](https://vecmenu.com): Co-founded multi-tenant QR digital menu SaaS platform for restaurants featuring real-time menu management, instant QR generation, and multilingual support.
+- CityGuard (TÜBİTAK 2209-A): AI and Computer Vision research and engineering project supported under the TÜBİTAK 2209-A undergraduate research program.
+- E4tiq Academy: Full-Stack EdTech Platform (2026) built with Next.js, TypeScript, Nest.js, Prisma, and PostgreSQL — engineered the complete bilingual (RTL/LTR) frontend with seamless dark/light theme switching and serve as technical mentor delivering live coding bootcamps, corporate training, and 1-on-1 engineering consultations.
+- [AnimePlus](https://anime-plus-8y7s.onrender.com/): Full-stack anime tracking web application synchronizing live external API data with Node.js, Express, and MySQL.
+- [Genetic Algorithm TSP Solver](https://github.com/yusufWeb44/genetic-algorithm-tsp-java): Java evolutionary computing engine solving the Traveling Salesman Problem via fitness evaluation, crossover, mutation, and local search optimization.
+- [Gym Management System](https://github.com/yusufWeb44/Gym-Management-System): Full-Stack Web Application (2024) built with C#, ASP.NET Core MVC, Entity Framework Core, SQL Server, Chart.js, and Bootstrap — streamlining gym operations with CRUD management, Chart.js analytics dashboard, trainer workload distribution, and real-time subscription status alerts.
+
+## Full Context
+
+- [LLMs Full Profile](https://aubi.dev/llms-full.txt): Complete structured engineering profile with technical stack breakdown, service offerings, and detailed project documentation.
+
+## Profiles
+
+- [GitHub](https://github.com/yusufWeb44)
+- [LinkedIn](https://www.linkedin.com/in/yousef-ayoubi-2a29a93b6/)
