@@ -8,7 +8,6 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { buttonVariants, cn } from '../components/ui/Button';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { ProjectMediaGallery } from '../components/projects/ProjectMediaGallery';
-import { CaseStudyHighlights } from '../components/projects/CaseStudyHighlights';
 import { getLocalizedProjectFields } from '../utils/projectCaseStudy';
 import type { PortfolioSettings, ProjectData } from '../types/portfolio';
 
@@ -95,9 +94,6 @@ const ProjectShowcaseItem = ({
                 </div>
               </div>
             )}
-
-            {/* 5. Key Engineering Highlights / Challenges (Only rendered when fields exist) */}
-            <CaseStudyHighlights fields={fields} isAr={isAr} compact />
           </div>
 
           {/* 6. Links */}
