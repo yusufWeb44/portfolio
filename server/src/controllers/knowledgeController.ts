@@ -31,6 +31,29 @@ const parseJsonStringArray = (raw: string | null | undefined): string[] => {
   return [];
 };
 
+const parseHighlightList = (raw: string | null | undefined): string[] => {
+  if (!raw || !raw.trim()) return [];
+  const trimmed = raw.trim();
+
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed
+          .map((item) => (typeof item === 'string' ? item.trim() : ''))
+          .filter(Boolean);
+      }
+    } catch {
+      // Fall through to line-based parsing
+    }
+  }
+
+  return trimmed
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^[-*•]\s+/, '').trim())
+    .filter(Boolean);
+};
+
 const normalizeLocation = (location: string | null | undefined): string | null => {
   if (!location || !location.trim()) return null;
   return location.trim().replace(/\bTurkey\b/g, 'Türkiye');
@@ -122,6 +145,10 @@ export const getKnowledge = async (_req: Request, res: Response): Promise<void> 
             year: true,
             role: true,
             description: true,
+            challenge: true,
+            solution: true,
+            features: true,
+            results: true,
             liveDemo: true,
             github: true,
             isFeatured: true,
@@ -241,9 +268,13 @@ export const getKnowledge = async (_req: Request, res: Response): Promise<void> 
           role: project.role?.trim() || null,
           liveUrl,
           repoUrl,
-          url: `${CANONICAL_BASE_URL}/projects#${project.slug}`,
+          url: `${CANONICAL_BASE_URL}/projects/${project.slug}`,
           techStack: project.technologies.map((tech) => tech.name),
           summary: project.description.trim(),
+          challenge: project.challenge?.trim() || null,
+          solution: project.solution?.trim() || null,
+          features: parseHighlightList(project.features),
+          results: parseHighlightList(project.results),
         };
       }),
       skills: {

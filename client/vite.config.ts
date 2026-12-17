@@ -31,22 +31,10 @@ export default defineConfig({
   },
   server: {
     headers: securityHeaders,
-    proxy: {
-      '/uploads': {
-        target: 'http://localhost:5000',
-        changeOrigin: true,
-      },
-    },
   },
   preview: {
     port: 4173,
     headers: securityHeaders,
-    proxy: {
-      '/uploads': {
-        target: 'http://localhost:5000',
-        changeOrigin: true,
-      },
-    },
   },
   build: {
     target: 'es2020',

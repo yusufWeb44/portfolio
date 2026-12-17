@@ -69,6 +69,12 @@ export const resolveImageUrl = (url?: string | null): string => {
     clean = clean.slice(lastProtocolIndex);
   }
 
+  // Rewrite ephemeral Render backend /uploads/* URLs to same-origin static /uploads/* (served from client/public/uploads/)
+  const uploadsMarker = clean.match(/^https?:\/\/portfolio-osm0\.onrender\.com(\/uploads\/.+)$/i);
+  if (uploadsMarker) {
+    return uploadsMarker[1];
+  }
+
   // Already a full or special URL (Cloudinary, external, data/blob)
   if (
     clean.startsWith('http://') ||

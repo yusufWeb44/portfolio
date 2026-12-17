@@ -1,4 +1,4 @@
-ح# AUBI — Yousef Ayoubi (Full Engineering Profile)
+# AUBI — Yousef Ayoubi (Full Engineering Profile)
 
 ## Identity & Contact
 
@@ -90,6 +90,10 @@ Yousef Ayoubi (AUBI) is a Computer Engineer and Full-Stack Developer based in Is
 - **Role:** Full-Stack Architecture & ASP.NET Core Development
 - **Stack:** C#, ASP.NET Core MVC, Entity Framework Core, SQL Server, Chart.js, Bootstrap
 - **Overview:** A full-stack web application to streamline gym operations and deliver actionable insights for administrators, including CRUD management for members, trainers, subscription plans, and fitness programs, a smart analytics dashboard powered by Chart.js, trainer workload distribution, and real-time subscription status alerts (Active, Expiring, Expired) under secure admin-only authentication.
+
+## Structured Data / API
+
+- [Knowledge API (JSON)](https://aubi.dev/api/knowledge): Live structured JSON endpoint returning identity, projects, skills, experience, and services
 
 ## Contact & Profiles
 

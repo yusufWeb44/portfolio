@@ -195,3 +195,43 @@ export interface FaqRawItem {
   order?: number;
   isEnabled?: boolean;
 }
+
+export interface ProjectImage {
+  id?: string;
+  url: string;
+  isCover?: boolean;
+}
+
+export interface TechnologyItem {
+  id?: string;
+  name: string;
+}
+
+export interface ProjectData {
+  id: string;
+  title: string;
+  titleAr?: string | null;
+  slug: string;
+  description: string;
+  descriptionAr?: string | null;
+  role?: string | null;
+  roleAr?: string | null;
+  challenge?: string | null;
+  challengeAr?: string | null;
+  solution?: string | null;
+  solutionAr?: string | null;
+  features?: string | null;
+  featuresAr?: string | null;
+  results?: string | null;
+  resultsAr?: string | null;
+  year?: string | null;
+  category?: string | null;
+  categoryAr?: string | null;
+  liveDemo?: string | null;
+  github?: string | null;
+  isFeatured?: boolean;
+  isPublished?: boolean;
+  order?: number;
+  images: ProjectImage[];
+  technologies: TechnologyItem[];
+}

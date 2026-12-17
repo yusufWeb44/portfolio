@@ -181,7 +181,7 @@ const MobileProjectCard = ({
         {/* Action Button: Natural suitable size */}
         <div className="pt-1.5 md:pt-2 flex items-center justify-start">
           <Link
-            to={`/projects#${project.slug}`}
+            to={`/projects/${project.slug}`}
             className={cn(
               buttonVariants({ variant: 'primary', size: 'default' }),
               "w-auto inline-flex items-center justify-center font-bold text-xs sm:text-[13px] md:text-sm tracking-wide shadow-sm py-2 md:py-2.5 px-5 md:px-6 hover:shadow-[0_8px_20px_rgba(16,185,129,0.22)] dark:hover:shadow-[0_6px_16px_rgba(16,185,129,0.14)]"
@@ -337,7 +337,7 @@ const DesktopStackedCard = ({
 
             <div className="pt-2 flex items-center justify-start">
               <Link
-                to={`/projects#${project.slug}`}
+                to={`/projects/${project.slug}`}
                 className={cn(
                   buttonVariants({ variant: 'primary', size: 'default' }),
                   "font-bold text-[0.8125rem] tracking-wide shadow-sm hover:shadow-[0_8px_20px_rgba(16,185,129,0.22)] dark:hover:shadow-[0_6px_16px_rgba(16,185,129,0.14)]"

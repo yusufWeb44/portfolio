@@ -42,10 +42,14 @@ interface Project {
   roleAr?: string;
   category: string;
   categoryAr?: string;
-  challenge?: string;
-  challengeAr?: string;
-  solution?: string;
-  solutionAr?: string;
+  challenge?: string | null;
+  challengeAr?: string | null;
+  solution?: string | null;
+  solutionAr?: string | null;
+  features?: string | null;
+  featuresAr?: string | null;
+  results?: string | null;
+  resultsAr?: string | null;
   year: string;
   github?: string;
   liveDemo?: string;
@@ -174,6 +178,15 @@ const Projects = () => {
       slug: '', 
       description: '', 
       role: '',
+      roleAr: '',
+      challenge: '',
+      challengeAr: '',
+      solution: '',
+      solutionAr: '',
+      features: '',
+      featuresAr: '',
+      results: '',
+      resultsAr: '',
       category: 'Frontend Engineering', 
       year: new Date().getFullYear().toString(),
       github: '', 
@@ -193,6 +206,15 @@ const Projects = () => {
     setCurrentProject({
       ...project,
       role: project.role || '',
+      roleAr: project.roleAr || '',
+      challenge: project.challenge || '',
+      challengeAr: project.challengeAr || '',
+      solution: project.solution || '',
+      solutionAr: project.solutionAr || '',
+      features: project.features || '',
+      featuresAr: project.featuresAr || '',
+      results: project.results || '',
+      resultsAr: project.resultsAr || '',
       isFeatured: !!project.isFeatured,
     });
     setSelectedTechNames(project.technologies?.map(t => t.name) || []);
@@ -412,6 +434,14 @@ const Projects = () => {
 
     const payload = {
       ...currentProject,
+      challenge: currentProject.challenge?.trim() || null,
+      challengeAr: currentProject.challengeAr?.trim() || null,
+      solution: currentProject.solution?.trim() || null,
+      solutionAr: currentProject.solutionAr?.trim() || null,
+      features: currentProject.features?.trim() || null,
+      featuresAr: currentProject.featuresAr?.trim() || null,
+      results: currentProject.results?.trim() || null,
+      resultsAr: currentProject.resultsAr?.trim() || null,
       order: currentProject.order !== undefined && currentProject.order !== null ? Number(currentProject.order) : 0,
       slug,
       technologyNames: selectedTechNames,
@@ -818,6 +848,130 @@ const Projects = () => {
                     placeholder="ملخص قصير يظهر في كروت المشاريع بالعربية..."
                     dir="rtl"
                   />
+                </div>
+              </div>
+            </div>
+
+            {/* Case Study Details (EN & AR) */}
+            <div className="bg-card border border-border rounded-xl p-6 space-y-6">
+              <div>
+                <h2 className="text-lg font-bold">
+                  {isAr ? 'تفاصيل دراسة الحالة (EN و AR)' : 'Case Study Details (EN & AR)'}
+                </h2>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {isAr
+                    ? 'حقول اختيارية تظهر في صفحة دراسة الحالة للمشروع وفي واجهة المعرفة البرمجية.'
+                    : 'Optional engineering breakdown shown on the Case Study page and exposed cleanly in the public Knowledge API.'}
+                </p>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">
+                    {isAr ? 'التحدي الهندسي (بالإنجليزية)' : 'Challenge (English)'}
+                  </label>
+                  <Textarea
+                    value={currentProject.challenge || ''}
+                    onChange={e => setCurrentProject({ ...currentProject, challenge: e.target.value })}
+                    rows={3}
+                    placeholder="What technical bottleneck or constraint did this system solve?"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">
+                    {isAr ? 'التحدي الهندسي (بالعربية)' : 'Challenge (Arabic)'}
+                  </label>
+                  <Textarea
+                    value={currentProject.challengeAr || ''}
+                    onChange={e => setCurrentProject({ ...currentProject, challengeAr: e.target.value })}
+                    rows={3}
+                    placeholder="ما التحدي التقني أو المعماري الذي عالجه المشروع؟"
+                    dir="rtl"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">
+                    {isAr ? 'الحل المعماري (بالإنجليزية)' : 'Architectural Solution (English)'}
+                  </label>
+                  <Textarea
+                    value={currentProject.solution || ''}
+                    onChange={e => setCurrentProject({ ...currentProject, solution: e.target.value })}
+                    rows={3}
+                    placeholder="How was the architecture designed and implemented?"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">
+                    {isAr ? 'الحل المعماري (بالعربية)' : 'Architectural Solution (Arabic)'}
+                  </label>
+                  <Textarea
+                    value={currentProject.solutionAr || ''}
+                    onChange={e => setCurrentProject({ ...currentProject, solutionAr: e.target.value })}
+                    rows={3}
+                    placeholder="كيف تم تصميم الحل المعماري وتنفيذه؟"
+                    dir="rtl"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">
+                    {isAr ? 'المزايا والأبرز هندسياً (بالإنجليزية)' : 'Key Engineering Highlights / Features (English)'}
+                  </label>
+                  <Textarea
+                    value={currentProject.features || ''}
+                    onChange={e => setCurrentProject({ ...currentProject, features: e.target.value })}
+                    rows={4}
+                    placeholder={'One item per line or JSON array, e.g.\nMulti-tenant RBAC isolation\nSub-100ms cached reads'}
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    {isAr ? 'عنصر واحد في كل سطر أو مصفوفة JSON.' : 'Enter one highlight per line or a JSON string array.'}
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">
+                    {isAr ? 'المزايا والأبرز هندسياً (بالعربية)' : 'Features (Arabic)'}
+                  </label>
+                  <Textarea
+                    value={currentProject.featuresAr || ''}
+                    onChange={e => setCurrentProject({ ...currentProject, featuresAr: e.target.value })}
+                    rows={4}
+                    placeholder={'عنصر واحد في كل سطر أو مصفوفة JSON...'}
+                    dir="rtl"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    {isAr ? 'عنصر واحد في كل سطر أو مصفوفة JSON.' : 'Enter one highlight per line or a JSON string array.'}
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">
+                    {isAr ? 'النتائج والأثر التقني (بالإنجليزية)' : 'Measured Impact / Results (English)'}
+                  </label>
+                  <Textarea
+                    value={currentProject.results || ''}
+                    onChange={e => setCurrentProject({ ...currentProject, results: e.target.value })}
+                    rows={4}
+                    placeholder={'One item per line or JSON array, e.g.\nReduced checkout latency by 45%\n99.9% uptime across peak traffic'}
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    {isAr ? 'عنصر واحد في كل سطر أو مصفوفة JSON.' : 'Enter one outcome per line or a JSON string array.'}
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">
+                    {isAr ? 'النتائج والأثر التقني (بالعربية)' : 'Results (Arabic)'}
+                  </label>
+                  <Textarea
+                    value={currentProject.resultsAr || ''}
+                    onChange={e => setCurrentProject({ ...currentProject, resultsAr: e.target.value })}
+                    rows={4}
+                    placeholder={'عنصر واحد في كل سطر أو مصفوفة JSON...'}
+                    dir="rtl"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    {isAr ? 'عنصر واحد في كل سطر أو مصفوفة JSON.' : 'Enter one outcome per line or a JSON string array.'}
+                  </p>
                 </div>
               </div>
             </div>

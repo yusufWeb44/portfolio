@@ -27,6 +27,7 @@
 ## Full Context
 
 - [LLMs Full Profile](https://aubi.dev/llms-full.txt): Complete structured engineering profile with technical stack breakdown, service offerings, and detailed project documentation.
+- [Knowledge API (JSON)](https://aubi.dev/api/knowledge): Live structured JSON endpoint returning identity, projects, skills, experience, and services
 
 ## Profiles
 
