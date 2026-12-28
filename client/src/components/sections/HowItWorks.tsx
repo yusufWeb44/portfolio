@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState, useCallback, memo } from 'react';
+import { useRef, useEffect, useState, useCallback, useId, memo } from 'react';
 import { motion, useScroll, useSpring, useTransform, useMotionValueEvent } from 'framer-motion';
 import api from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -8,8 +8,9 @@ import type { PortfolioSettings, WorkflowStepApiData } from '../../types/portfol
 /* ═══════════════════════════════════════════════════════════════════
    Pushpin SVG — 3D pinned head with punctured paper effect
    ═══════════════════════════════════════════════════════════════════ */
-const Pushpin = ({ color, isMobile }: { color: string; isMobile?: boolean }) => {
-  const safeId = color.replace(/[^a-zA-Z0-9]/g, '');
+const Pushpin = memo(({ color, isMobile }: { color: string; isMobile?: boolean }) => {
+  const reactUid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const safeId = `${color.replace(/[^a-zA-Z0-9]/g, '')}_${reactUid}`;
 
   return (
     <svg
@@ -18,7 +19,7 @@ const Pushpin = ({ color, isMobile }: { color: string; isMobile?: boolean }) => 
       viewBox="0 0 38 34"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={isMobile ? "w-[1.875rem] h-[1.625rem] select-none overflow-visible" : "w-[2.375rem] h-[2.125rem] select-none overflow-visible"}
+      className={isMobile ? "w-[1.875rem] h-[1.625rem] select-none" : "w-[2.375rem] h-[2.125rem] select-none"}
       aria-hidden="true"
     >
       <defs>
@@ -29,14 +30,12 @@ const Pushpin = ({ color, isMobile }: { color: string; isMobile?: boolean }) => 
           <stop offset="100%" stopColor="rgba(0,0,0,0)" />
         </radialGradient>
 
-        {/* 3D Sphere Radial Gradient */}
+        {/* 3D Sphere Radial Gradient (centered focal point avoids slow 2-point conical shader compile) */}
         <radialGradient
           id={`pin3d_${safeId}`}
           cx="34%"
           cy="30%"
-          r="68%"
-          fx="28%"
-          fy="24%"
+          r="66%"
         >
           <stop offset="0%" stopColor="#ffffff" stopOpacity="0.9" />
           <stop offset="18%" stopColor="#ffffff" stopOpacity="0.35" />
@@ -115,7 +114,9 @@ const Pushpin = ({ color, isMobile }: { color: string; isMobile?: boolean }) => 
       />
     </svg>
   );
-};
+});
+
+Pushpin.displayName = 'Pushpin';
 
 /* ═══════════════════════════════════════════════════════════════════
    Step data
@@ -138,6 +139,7 @@ interface Step {
    ═══════════════════════════════════════════════════════════════════ */
 const StickyNoteCard = memo(({
   step,
+  index,
   isMobile,
   isRtl,
   isRevealed,
@@ -145,11 +147,12 @@ const StickyNoteCard = memo(({
   onRevealChange,
 }: {
   step: Step;
+  index: number;
   isMobile?: boolean;
   isRtl?: boolean;
   isRevealed: boolean;
   isFirst?: boolean;
-  onRevealChange?: (revealed: boolean) => void;
+  onRevealChange?: (idx: number, revealed: boolean) => void;
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const baseTilt = isRtl ? -step.tilt : step.tilt;
@@ -171,7 +174,7 @@ const StickyNoteCard = memo(({
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        onRevealChangeRef.current?.(entry.isIntersecting);
+        onRevealChangeRef.current?.(index, entry.isIntersecting);
       },
       {
         root: null,
@@ -182,11 +185,10 @@ const StickyNoteCard = memo(({
 
     observer.observe(ref.current);
     return () => observer.disconnect();
-  }, [isFirst, isMobile]);
+  }, [index, isFirst, isMobile]);
 
-  // Realistic tactile paper & pushpin kinematics (pivoting from the top pushpin hole)
+  // Realistic tactile paper & pushpin kinematics (100% pure 2D GPU-composited transform — zero 3D RenderPass split)
   const unpinnedSwing = tilt + (isVisualLeft ? -5.5 : 5.5);
-  const unpinnedRotateY = isVisualLeft ? 7 : -7;
   const stackBottomRotate = isRtl ? -1.8 : 1.8;
   const stackMiddleRotate = isRtl ? 1.1 : -1.1;
 
@@ -194,22 +196,17 @@ const StickyNoteCard = memo(({
     <div
       ref={ref}
       className="relative"
-      style={{
-        perspective: isMobile ? undefined : '1200px',
-        transform: 'translateZ(0)',
-      }}
+      style={{ contain: 'layout style' }}
     >
       <motion.div
-        className="relative will-change-transform"
+        className="relative"
         initial={
           isMobile
             ? false
             : {
-                opacity: 0,
+                opacity: 0.002,
                 y: -14,
                 scale: 1.035,
-                rotateX: 18,
-                rotateY: unpinnedRotateY,
                 rotate: unpinnedSwing,
               }
         }
@@ -219,8 +216,6 @@ const StickyNoteCard = memo(({
                 opacity: 1,
                 y: 0,
                 scale: 1,
-                rotateX: 0,
-                rotateY: 0,
                 rotate: tilt,
               }
             : isRevealed
@@ -228,16 +223,12 @@ const StickyNoteCard = memo(({
                 opacity: 1,
                 y: 0,
                 scale: 1,
-                rotateX: 0,
-                rotateY: 0,
                 rotate: tilt,
               }
             : {
-                opacity: 0,
+                opacity: 0.002,
                 y: -10,
                 scale: 0.96,
-                rotateX: 16,
-                rotateY: -unpinnedRotateY * 0.8,
                 rotate: tilt + (isVisualLeft ? 4.5 : -4.5),
               }
         }
@@ -247,52 +238,50 @@ const StickyNoteCard = memo(({
             : isRevealed
             ? {
                 type: 'spring',
-                stiffness: 185,
-                damping: 20,
-                mass: 0.75,
-                opacity: { duration: 0.26, ease: [0.16, 1, 0.3, 1] },
+                stiffness: 190,
+                damping: 21,
+                mass: 0.72,
+                opacity: { duration: 0.24, ease: [0.16, 1, 0.3, 1] },
               }
             : {
-                duration: 0.22,
+                duration: 0.2,
                 ease: 'easeIn',
               }
         }
         style={{
           transformOrigin: '50% 22px',
+          willChange: 'transform, opacity',
+          backfaceVisibility: 'hidden',
         }}
       >
-        {/* ── Paper Stack Behind: 100% Opaque Physical Sheets (Pure GPU CSS transitions) ── */}
+        {/* ── Paper Stack Behind: 100% Opaque Physical Sheets (Single flattened GPU card texture — zero child layer thrashing) ── */}
         {/* Deepest backing sheet (Sheet 3) */}
         <div
-          className="absolute inset-0 rounded-[1px] pointer-events-none overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] delay-75"
+          className="absolute inset-0 rounded-[1px] pointer-events-none overflow-hidden"
           style={{
             backgroundColor: step.paperEdge,
             backgroundImage: 'linear-gradient(180deg, rgba(0,0,0,0.06) 0%, rgba(0,0,0,0.03) 100%)',
             border: '1px solid rgba(0,0,0,0.10)',
             boxShadow: isMobile
               ? '0 3px 8px rgba(0,0,0,0.12)'
-              : '0 6px 16px rgba(0,0,0,0.16), 0 2px 5px rgba(0,0,0,0.10)',
+              : '0 8px 18px -2px rgba(0,0,0,0.18)',
             transformOrigin: '50% 22px',
-            transform: isRevealed
-              ? `translate3d(${isRtl ? -3 : 3}px, ${isMobile ? 3.5 : 5}px, 0) rotate(${stackBottomRotate}deg)`
-              : 'translate3d(0, 0, 0) rotate(0deg)',
+            transform: `translate3d(${isRtl ? -3 : 3}px, ${isMobile ? 3.5 : 5}px, 0) rotate(${stackBottomRotate}deg)`,
           }}
         />
 
         {/* Middle backing sheet (Sheet 2) */}
         <div
-          className="absolute inset-0 rounded-[1px] pointer-events-none overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] delay-50"
+          className="absolute inset-0 rounded-[1px] pointer-events-none overflow-hidden"
           style={{
             backgroundColor: step.paperBg,
             backgroundImage: `linear-gradient(180deg, ${step.paperEdge}88 0%, rgba(0,0,0,0.03) 100%)`,
             border: '1px solid rgba(0,0,0,0.08)',
             boxShadow: isMobile
-              ? '0 2px 6px rgba(0,0,0,0.10)'
-              : '0 3px 8px rgba(0,0,0,0.12), 0 1px 3px rgba(0,0,0,0.08)',
+              ? '0 2px 5px rgba(0,0,0,0.09)'
+              : '0 2px 6px rgba(0,0,0,0.11)',
             transformOrigin: '50% 22px',
-            transform: isRevealed
-              ? `translate3d(${isRtl ? (isMobile ? 1.5 : 2) : (isMobile ? -1.5 : -2)}px, ${isMobile ? 2 : 2.5}px, 0) rotate(${stackMiddleRotate}deg)`
-              : 'translate3d(0, 0, 0) rotate(0deg)',
+            transform: `translate3d(${isRtl ? (isMobile ? 1.5 : 2) : (isMobile ? -1.5 : -2)}px, ${isMobile ? 2 : 2.5}px, 0) rotate(${stackMiddleRotate}deg)`,
           }}
         />
 
@@ -303,34 +292,23 @@ const StickyNoteCard = memo(({
             background: step.paperBg,
             border: '1px solid rgba(0,0,0,0.06)',
             boxShadow: isMobile
-              ? '0 4px 14px rgba(0,0,0,0.12), 0 1px 3px rgba(0,0,0,0.08)'
-              : '0 12px 24px -4px rgba(0,0,0,0.14), 0 3px 8px rgba(0,0,0,0.09), inset 0 1px 0 rgba(255,255,255,0.85)',
+              ? '0 4px 12px rgba(0,0,0,0.11)'
+              : '0 10px 22px -4px rgba(0,0,0,0.14)',
           }}
         >
-          {/* Paper texture — desktop only (no mix-blend-multiply barrier inside 3D layer) */}
-          {!isMobile && (
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                opacity: 0.035,
-                backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 2px, rgba(0,0,0,0.04) 2px, rgba(0,0,0,0.04) 4px)',
-                backgroundSize: '8px 8px',
-              }}
-            />
-          )}
-          {/* Ruled lines — single GPU gradient background (zero extra DOM nodes) */}
+          {/* Ruled lines — single integer-aligned GPU gradient (zero sub-pixel raster overhead) */}
           <div
             className="absolute inset-x-0 bottom-0 pointer-events-none"
             style={{
               top: isMobile ? '3.375rem' : '4.5rem',
               opacity: 0.045,
-              backgroundImage: `repeating-linear-gradient(to bottom, #6b7280 0, #6b7280 0.8px, transparent 0.8px, transparent ${isMobile ? '1.125rem' : '1.375rem'})`,
+              backgroundImage: `repeating-linear-gradient(to bottom, #6b7280 0, #6b7280 1px, transparent 1px, transparent ${isMobile ? '1.125rem' : '1.375rem'})`,
             }}
           />
           {/* Red margin (mirrored on right side for RTL Arabic writing) */}
           <div
             className="absolute top-0 bottom-0 pointer-events-none"
-            style={{ [isRtl ? 'right' : 'left']: isMobile ? '1.75rem' : '2.25rem', width: '1.2px', background: 'rgba(220,50,50,0.08)' }}
+            style={{ [isRtl ? 'right' : 'left']: isMobile ? '1.75rem' : '2.25rem', width: '1px', background: 'rgba(220,50,50,0.08)' }}
           />
           {/* Top adhesive */}
           <div
@@ -338,13 +316,9 @@ const StickyNoteCard = memo(({
             style={{ height: '0.375rem', background: `linear-gradient(180deg, ${step.paperEdge}90, transparent)` }}
           />
 
-          {/* Pushpin — crisp GPU CSS strike transition on reveal */}
+          {/* Pushpin — anchored inside flattened card layer (no mid-spring SVG scale re-rasterization) */}
           <div
-            className="flex justify-center pt-1.5 sm:pt-2 relative z-10 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] delay-75"
-            style={{
-              opacity: isRevealed ? 1 : 0,
-              transform: isRevealed ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(0, -14px, 0) scale(1.22)',
-            }}
+            className="flex justify-center pt-1.5 sm:pt-2 relative z-10"
           >
             <Pushpin color={step.pinColor} isMobile={isMobile} />
           </div>
@@ -401,7 +375,7 @@ StickyNoteCard.displayName = 'StickyNoteCard';
 const ConnectorSegment = memo(({
   fromSide,
   toSide,
-  index: _index,
+  index = 0,
   isMobile,
   isRtl,
   isActive,
@@ -415,7 +389,7 @@ const ConnectorSegment = memo(({
   isMobile?: boolean;
   isRtl?: boolean;
   isActive: boolean;
-  onReachChange?: (reached: boolean) => void;
+  onReachChange?: (idx: number, reached: boolean) => void;
 }) => {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -468,7 +442,7 @@ const ConnectorSegment = memo(({
     if (!isActive) {
       if (isReachedRef.current) {
         isReachedRef.current = false;
-        onReachChangeRef.current?.(false);
+        onReachChangeRef.current?.(index + 1, false);
       }
       return;
     }
@@ -478,10 +452,10 @@ const ConnectorSegment = memo(({
 
     if (latest >= revealThresh && !isReachedRef.current) {
       isReachedRef.current = true;
-      onReachChangeRef.current?.(true);
+      onReachChangeRef.current?.(index + 1, true);
     } else if (latest < hideThresh && isReachedRef.current) {
       isReachedRef.current = false;
-      onReachChangeRef.current?.(false);
+      onReachChangeRef.current?.(index + 1, false);
     }
   });
 
@@ -490,7 +464,7 @@ const ConnectorSegment = memo(({
     if (!isActive) {
       if (isReachedRef.current) {
         isReachedRef.current = false;
-        onReachChangeRef.current?.(false);
+        onReachChangeRef.current?.(index + 1, false);
       }
       return;
     }
@@ -504,17 +478,17 @@ const ConnectorSegment = memo(({
 
       if (currentVal >= revealThresh && !isReachedRef.current) {
         isReachedRef.current = true;
-        onReachChangeRef.current?.(true);
+        onReachChangeRef.current?.(index + 1, true);
       } else if (currentVal < hideThresh && isReachedRef.current) {
         isReachedRef.current = false;
-        onReachChangeRef.current?.(false);
+        onReachChangeRef.current?.(index + 1, false);
       }
     };
 
     checkState();
     const timer = setTimeout(checkState, 60);
     return () => clearTimeout(timer);
-  }, [isActive, scrollYProgress, smoothProgress, isMobile]);
+  }, [index, isActive, scrollYProgress, smoothProgress, isMobile]);
 
   // Transform scroll progress to hardware-accelerated clipPath for drawing the line
   // If not active yet, clipPath hides the line completely without causing layout reflows
@@ -525,14 +499,19 @@ const ConnectorSegment = memo(({
 
   return (
     <div ref={ref} className="w-full relative" style={{ height: svgHeightRem }}>
-      {/* Dashed line entirely revealed on scroll via GPU composited clipPath — zero layout reflow */}
+      {/* Dashed line revealed on scroll via GPU-promoted clipPath layer (zero SVG vector repaint) */}
       <motion.div
         className="absolute inset-0 overflow-hidden pointer-events-none"
-        style={{ clipPath: clipInset }}
+        style={{
+          clipPath: clipInset,
+          willChange: 'clip-path',
+          transform: 'translateZ(0)',
+          backfaceVisibility: 'hidden',
+        }}
       >
         <svg
           className="w-full pointer-events-none"
-          style={{ height: svgHeightRem, minHeight: svgHeightRem }}
+          style={{ height: svgHeightRem, minHeight: svgHeightRem, transform: 'translateZ(0)' }}
           viewBox={`0 0 100 ${svgHeight}`}
           preserveAspectRatio="none"
           fill="none"
@@ -631,9 +610,10 @@ const HowItWorks = () => {
                   paperEdge: s.paperEdge || '#F5E6B8',
                 };
               });
-              setStepsData(mapped);
+              const mappedJson = JSON.stringify(mapped);
+              setStepsData((prev) => (JSON.stringify(prev) === mappedJson ? prev : mapped));
               try {
-                localStorage.setItem('portfolio_workflow', JSON.stringify(mapped));
+                localStorage.setItem('portfolio_workflow', mappedJson);
               } catch { }
             }
           }
@@ -697,9 +677,10 @@ const HowItWorks = () => {
       style={{ contain: 'layout style' }}
       aria-label="Engineering process and workflow"
     >
-      {/* ── Seamless Dot Grid Background System (Crisp & Visible on All Displays) ── */}
+      {/* ── Seamless Dot Grid Background System (Isolated paint layer without forcing giant 1440x2300 VRAM allocation) ── */}
       <div
         className="absolute inset-0 pointer-events-none z-0 overflow-hidden select-none"
+        style={{ contain: 'strict' }}
         aria-hidden="true"
       >
         {/* Pure, plain Dot Grid Pattern Layer */}
@@ -760,11 +741,12 @@ const HowItWorks = () => {
                 <div className="w-[82%] max-w-[17.8125rem] sm:max-w-[20rem] md:w-full md:max-w-[24.375rem] lg:max-w-[26.25rem]">
                   <StickyNoteCard
                     step={step}
+                    index={i}
                     isMobile={isMobile}
                     isRtl={isRtl}
                     isFirst={i === 0}
                     isRevealed={isMobile ? true : Boolean(revealedCards[i])}
-                    onRevealChange={(revealed) => handleRevealChange(i, revealed)}
+                    onRevealChange={handleRevealChange}
                   />
                 </div>
               </div>
@@ -781,7 +763,7 @@ const HowItWorks = () => {
                     isMobile={false}
                     isRtl={isRtl}
                     isActive={Boolean(revealedCards[i])}
-                    onReachChange={(reached) => handleRevealChange(i + 1, reached)}
+                    onReachChange={handleRevealChange}
                   />
                 </div>
               )}

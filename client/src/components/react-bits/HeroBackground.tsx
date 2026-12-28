@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { HeroFluidField, type HeroFluidFieldHandle } from '../hero/HeroFluidField';
 
 export interface HeroBackgroundProps {
   className?: string;
+  fluidFieldRef?: React.RefObject<HeroFluidFieldHandle | null>;
 }
 
 /* ─── Snapped 44px Grid Cells for React Bits AnimatedGridPattern / Squares ─── */
@@ -66,10 +68,14 @@ const COMPACT_CROSSHAIRS = [
  * - Multi-stop eased bottom gradient mask & fade so the Hero background dissolves seamlessly into the next section.
  * - Pauses automatically when scrolled out of view for 0% offscreen CPU/GPU cost.
  */
-export const HeroBackground: React.FC<HeroBackgroundProps> = ({ className = '' }) => {
+export const HeroBackground: React.FC<HeroBackgroundProps> = ({
+  className = '',
+  fluidFieldRef,
+}) => {
   const isCompact = useIsMobile(1024);
   const containerRef = useRef<HTMLDivElement>(null);
-  const spotlightRef = useRef<HTMLDivElement>(null);
+  const internalFluidRef = useRef<HeroFluidFieldHandle | null>(null);
+  const activeFluidRef = fluidFieldRef ?? internalFluidRef;
   const [isInView, setIsInView] = useState(true);
 
   // Pause all background animations when Hero is scrolled offscreen
@@ -85,40 +91,47 @@ export const HeroBackground: React.FC<HeroBackgroundProps> = ({ className = '' }
     return () => observer.disconnect();
   }, []);
 
-  // Desktop subtle cursor tracking on window (zero React re-renders)
+  // Fallback self-tracking ONLY if HeroBackground is mounted standalone without an external unified pointer stream
   useEffect(() => {
-    if (isCompact || !isInView || typeof window === 'undefined') return;
+    if (fluidFieldRef || isCompact || !isInView || typeof window === 'undefined') return;
     if (window.matchMedia('(hover: none), (prefers-reduced-motion: reduce)').matches) return;
 
-    let rafId = 0;
+    let cachedRect: DOMRect | null = null;
+    let rectDirty = true;
+
+    const markDirty = () => {
+      rectDirty = true;
+    };
+
     const handlePointerMove = (e: PointerEvent) => {
-      if (rafId) return;
-      rafId = requestAnimationFrame(() => {
-        rafId = 0;
-        const container = containerRef.current;
-        const spot = spotlightRef.current;
-        if (!container || !spot) return;
+      if (e.pointerType === 'touch') return;
+      const container = containerRef.current;
+      if (!container) return;
+      if (rectDirty || !cachedRect) {
+        cachedRect = container.getBoundingClientRect();
+        rectDirty = false;
+      }
+      if (cachedRect.width <= 0 || cachedRect.height <= 0) return;
 
-        const rect = container.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
+      const nx = (e.clientX - cachedRect.left) / cachedRect.width;
+      const ny = (e.clientY - cachedRect.top) / cachedRect.height;
 
-        if (x >= -40 && x <= rect.width + 40 && y >= -40 && y <= rect.height + 40) {
-          spot.style.setProperty('--rb-mx', `${x.toFixed(1)}px`);
-          spot.style.setProperty('--rb-my', `${y.toFixed(1)}px`);
-          spot.style.opacity = '1';
-        } else {
-          spot.style.opacity = '0';
-        }
-      });
+      if (nx >= 0 && nx <= 1 && ny >= 0 && ny <= 1) {
+        activeFluidRef.current?.pointerMove(nx, ny);
+      } else {
+        activeFluidRef.current?.pointerLeave();
+      }
     };
 
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('scroll', markDirty, { passive: true });
+    window.addEventListener('resize', markDirty, { passive: true });
     return () => {
-      if (rafId) cancelAnimationFrame(rafId);
       window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('scroll', markDirty);
+      window.removeEventListener('resize', markDirty);
     };
-  }, [isCompact, isInView]);
+  }, [fluidFieldRef, isCompact, isInView, activeFluidRef]);
 
   return (
     <div
@@ -316,26 +329,14 @@ export const HeroBackground: React.FC<HeroBackgroundProps> = ({ className = '' }
           </svg>
         </div>
 
-        {/* ── 3. Desktop Interactive Cursor Subtle Sheen (Quiet, Neutral, Zero Neon Glow) ── */}
+        {/* ── 3. Desktop Interactive WebGL Fluid Motion Wake & Grid Refraction (0% GPU at rest) ── */}
         {!isCompact && (
-          <div
-            ref={spotlightRef}
-            className="hidden lg:block absolute inset-0 opacity-0 transition-opacity duration-700 ease-out"
-          >
-            {/* Subtle highlight of the grid under cursor */}
-            <div
-              className="absolute inset-0"
-              style={{
-                backgroundSize: `${GRID_SIZE}px ${GRID_SIZE}px`,
-                backgroundImage:
-                  'linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px)',
-                maskImage:
-                  'radial-gradient(280px circle at var(--rb-mx, 50%) var(--rb-my, 45%), rgba(0,0,0,0.8) 0%, transparent 70%)',
-                WebkitMaskImage:
-                  'radial-gradient(280px circle at var(--rb-mx, 50%) var(--rb-my, 45%), rgba(0,0,0,0.8) 0%, transparent 70%)',
-              }}
-            />
-          </div>
+          <HeroFluidField
+            ref={activeFluidRef}
+            enabled={!isCompact}
+            isInView={isInView}
+            gridSize={GRID_SIZE}
+          />
         )}
       </div>
 
