@@ -1,546 +1,650 @@
-import { useRef, useEffect, useState, useCallback, useId, memo } from 'react';
-import { motion, useScroll, useSpring, useTransform, useMotionValueEvent } from 'framer-motion';
+import { useRef, useEffect, useState, useCallback, useMemo } from 'react';
+import { motion } from 'framer-motion';
 import api from '../../services/api';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { SplitText, BlurText } from '../react-bits';
 import type { PortfolioSettings, WorkflowStepApiData } from '../../types/portfolio';
+import {
+  buildBoardLayout,
+  evaluateCameraTimeline,
+  CARD_WORLD_W,
+  PIN_LOCAL_Y,
+  type WorkflowStepItem,
+} from '../workflow/workflowGeometry';
+import { WorkflowPaperCard } from '../workflow/WorkflowPaperCard';
+
+/* Precomputed dashed-ink prefixes (10px dash, 9px gap = 19px period) so curved routes draw
+   pixel-by-pixel with 100% locked dashes and ZERO offscreen SVG <mask> or pre-drawn ghost trail */
+const DASH_LEN = 10;
+const GAP_LEN = 9;
+const DASH_PERIOD = DASH_LEN + GAP_LEN;
+const MAX_PRECOMPUTED_DASHES = 200;
+const DASH_PREFIXES: string[] = (() => {
+  const arr = new Array<string>(MAX_PRECOMPUTED_DASHES + 1);
+  let acc = '';
+  for (let i = 0; i <= MAX_PRECOMPUTED_DASHES; i++) {
+    arr[i] = acc;
+    acc += `${DASH_LEN} ${GAP_LEN} `;
+  }
+  return arr;
+})();
+
+const buildProgressiveDashArray = (revealedLen: number): string => {
+  if (revealedLen <= 0.4) return '0 99999';
+  const fullCount = Math.min(MAX_PRECOMPUTED_DASHES, Math.floor(revealedLen / DASH_PERIOD));
+  const remainder = revealedLen - fullCount * DASH_PERIOD;
+  const tipDash = Math.min(DASH_LEN, Math.max(0, remainder));
+  return `${DASH_PREFIXES[fullCount]}${tipDash.toFixed(1)} 99999`;
+};
+
+const posMod = (val: number, period: number): number => ((val % period) + period) % period;
+
+/* Exact line arrival / retraction thresholds: paper reveals ONLY when the dashed tip physically reaches the pushpin */
+const REVEAL_LINE_THRESHOLD = 0.985;
+const HIDE_LINE_THRESHOLD = 0.92;
 
 /* ═══════════════════════════════════════════════════════════════════
-   Pushpin SVG — 3D pinned head with punctured paper effect
+   Cinematic Desktop Pinboard Journey (Sticky 100vh Camera Stage)
+   - Balanced opening & closing compositions (centered substantial hero papers)
+   - Individual native-resolution card layers (scale <= 1.000 -> 100% razor-sharp text)
+   - Exact original Framer Motion sticky-note reveal & hide animations triggered ONLY when
+     the live dashed line actually arrives at / retracts from each pushpin
+   - Zero pre-drawn ghost lines, zero pin circle rings, zero HUD chrome, zero corner marks
+   - Single demand-driven GPU RAF loop (0% idle CPU/GPU)
    ═══════════════════════════════════════════════════════════════════ */
-const Pushpin = memo(({ color, isMobile }: { color: string; isMobile?: boolean }) => {
-  const reactUid = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const safeId = `${color.replace(/[^a-zA-Z0-9]/g, '')}_${reactUid}`;
-
-  return (
-    <svg
-      width={isMobile ? "30" : "38"}
-      height={isMobile ? "26" : "34"}
-      viewBox="0 0 38 34"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={isMobile ? "w-[1.875rem] h-[1.625rem] select-none" : "w-[2.375rem] h-[2.125rem] select-none"}
-      aria-hidden="true"
-    >
-      <defs>
-        {/* Lightweight radial gradient shadow (0 SVG Gaussian blur filter cost during animation) */}
-        <radialGradient id={`shadow_${safeId}`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="rgba(0,0,0,0.34)" />
-          <stop offset="65%" stopColor="rgba(0,0,0,0.14)" />
-          <stop offset="100%" stopColor="rgba(0,0,0,0)" />
-        </radialGradient>
-
-        {/* 3D Sphere Radial Gradient (centered focal point avoids slow 2-point conical shader compile) */}
-        <radialGradient
-          id={`pin3d_${safeId}`}
-          cx="34%"
-          cy="30%"
-          r="66%"
-        >
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.9" />
-          <stop offset="18%" stopColor="#ffffff" stopOpacity="0.35" />
-          <stop offset="38%" stopColor={color} />
-          <stop offset="78%" stopColor={color} stopOpacity="0.85" />
-          <stop offset="100%" stopColor="#000000" stopOpacity="0.65" />
-        </radialGradient>
-
-        {/* Paper Dent / Depression Gradient */}
-        <radialGradient id={`dent_${safeId}`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#000000" stopOpacity="0.2" />
-          <stop offset="50%" stopColor="#000000" stopOpacity="0.08" />
-          <stop offset="100%" stopColor="#000000" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-
-      {/* ── 1. Paper Depression / Dent (انبعاج الورقة مكان الدبوس) ── */}
-      <ellipse cx="19" cy="22" rx="14" ry="6.5" fill={`url(#dent_${safeId})`} />
-
-      {/* ── 2. Punctured Hole in Paper (البخش / الثقب) ── */}
-      <ellipse cx="19" cy="22.5" rx="6" ry="2.2" fill="#18181b" opacity="0.85" />
-      <path
-        d="M 13.5 22 Q 19 24.5 24.5 22 Q 19 21 13.5 22 Z"
-        fill="#09090b"
-        opacity="0.9"
-      />
-      {/* Pierced paper edge highlights (torn paper rim) */}
-      <path
-        d="M 14.2 23 Q 19 24.8 23.8 23"
-        stroke="rgba(255,255,255,0.7)"
-        strokeWidth="0.75"
-        strokeLinecap="round"
-      />
-      {/* Paper stress micro-creases */}
-      <line x1="14" y1="22" x2="10.5" y2="23" stroke="rgba(0,0,0,0.22)" strokeWidth="0.7" strokeLinecap="round" />
-      <line x1="24" y1="22" x2="27.5" y2="23" stroke="rgba(0,0,0,0.22)" strokeWidth="0.7" strokeLinecap="round" />
-      <line x1="19" y1="23.5" x2="19" y2="26" stroke="rgba(0,0,0,0.18)" strokeWidth="0.6" strokeLinecap="round" />
-
-      {/* ── 3. Head Cast Shadow onto Paper ── */}
-      <ellipse
-        cx="19"
-        cy="23"
-        rx="10.5"
-        ry="4.5"
-        fill={`url(#shadow_${safeId})`}
-      />
-
-      {/* ── 4. 3D Pin Head (فقط رأس الدبوس ثلاثي الأبعاد) ── */}
-      {/* Base 3D Sphere */}
-      <circle cx="19" cy="13.5" r="10" fill={`url(#pin3d_${safeId})`} />
-
-      {/* Subtle outer contour border */}
-      <circle cx="19" cy="13.5" r="10" fill="none" stroke="rgba(0,0,0,0.15)" strokeWidth="0.6" />
-
-      {/* Primary Gloss Highlight (soft reflection) */}
-      <ellipse
-        cx="16"
-        cy="10"
-        rx="3.6"
-        ry="1.8"
-        transform="rotate(-28 16 10)"
-        fill="#ffffff"
-        opacity="0.65"
-      />
-
-      {/* Intense Specular Glint (sharp pinpoint light) */}
-      <circle cx="15" cy="9" r="1.3" fill="#ffffff" opacity="0.9" />
-
-      {/* Bottom ambient bounce light from paper */}
-      <path
-        d="M 12 17.5 Q 19 22.5 26 17.5"
-        stroke="rgba(255,255,255,0.3)"
-        strokeWidth="0.8"
-        fill="none"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-});
-
-Pushpin.displayName = 'Pushpin';
-
-/* ═══════════════════════════════════════════════════════════════════
-   Step data
-   ═══════════════════════════════════════════════════════════════════ */
-interface Step {
-  num: string;
+interface DesktopCinemaWorkflowProps {
+  steps: WorkflowStepItem[];
   title: string;
-  titleAr?: string;
-  description: string;
-  descriptionAr?: string;
-  pinColor: string;
-  tilt: number;
-  side: 'left' | 'right';
-  paperBg: string;
-  paperEdge: string;
+  subtitle: string;
+  isRtl: boolean;
 }
 
-/* ═══════════════════════════════════════════════════════════════════
-   Sticky Note Card
-   ═══════════════════════════════════════════════════════════════════ */
-const StickyNoteCard = memo(({
-  step,
-  index,
-  isMobile,
+const DesktopCinemaWorkflow = ({
+  steps,
+  title,
+  subtitle,
   isRtl,
-  isRevealed,
-  isFirst,
-  onRevealChange,
-}: {
-  step: Step;
-  index: number;
-  isMobile?: boolean;
-  isRtl?: boolean;
-  isRevealed: boolean;
-  isFirst?: boolean;
-  onRevealChange?: (idx: number, revealed: boolean) => void;
-}) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const baseTilt = isRtl ? -step.tilt : step.tilt;
-  // On mobile: subtle tilt so vertical cards look naturally pinned without drifting
-  const tilt = isMobile ? baseTilt * 0.45 : baseTilt;
-  const isVisualLeft = isRtl ? (step.side === 'right') : (step.side === 'left');
+}: DesktopCinemaWorkflowProps) => {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const svgWorldRef = useRef<HTMLDivElement>(null);
+  const dotBackdropRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const vignetteRef = useRef<HTMLDivElement>(null);
+  const nibRef = useRef<HTMLDivElement>(null);
+  const nibStrokeRef = useRef<SVGSVGElement>(null);
 
-  const onRevealChangeRef = useRef(onRevealChange);
-  useEffect(() => {
-    onRevealChangeRef.current = onRevealChange;
+  const cardLayerRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const routePathRefs = useRef<(SVGPathElement | null)[]>([]);
+
+  // Drives ONLY the discrete original reveal/hide Framer Motion state per card (updates only on arrival/retract)
+  const [revealedCards, setRevealedCards] = useState<Record<number, boolean>>({});
+
+  const layout = useMemo(() => buildBoardLayout(steps, isRtl), [steps, isRtl]);
+
+  // SVG viewBox bounds covering the entire world pinboard cleanly
+  const svgBounds = useMemo(() => {
+    const lastCard = layout.cards[layout.cards.length - 1];
+    const maxY = (lastCard?.y ?? 700) + 560;
+    return {
+      minX: -1250,
+      minY: -260,
+      width: 2500,
+      height: Math.max(1100, maxY + 260),
+    };
+  }, [layout]);
+
+  // Balanced cinematic scroll track length proportional to CMS step count
+  const trackHeightVh = useMemo(() => {
+    const count = Math.max(1, steps.length);
+    return Math.max(290, count * 105 + 65);
+  }, [steps.length]);
+
+  const engineRef = useRef({
+    rafId: 0,
+    lastTime: 0,
+    inView: false,
+    targetProgress: 0,
+    smoothProgress: 0,
+    trackTop: 0,
+    scrollableH: 1,
+    vpW: typeof window !== 'undefined' ? window.innerWidth : 1440,
+    vpH: typeof window !== 'undefined' ? window.innerHeight : 900,
+    remScale: 1,
+    revealedState: [] as boolean[],
+    lastDashCache: [] as string[],
   });
 
-  // On desktop: first card is driven by IntersectionObserver (subsequent cards by connector line)
-  // On mobile: all cards are rendered statically and immediately without scroll-blocking observers
+  // Reset cached dash & reveal state cleanly if step count changes
   useEffect(() => {
-    if (isMobile) return;
-    if (!ref.current) return;
-    if (!isFirst) return;
+    const eng = engineRef.current;
+    eng.revealedState = new Array<boolean>(steps.length).fill(false);
+    eng.lastDashCache = [];
+    setRevealedCards({});
+  }, [steps.length]);
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        onRevealChangeRef.current?.(index, entry.isIntersecting);
-      },
-      {
-        root: null,
-        rootMargin: '200000px 0px -22% 0px',
-        threshold: 0,
+  const applyCameraFrame = useCallback(
+    (progress: number) => {
+      const eng = engineRef.current;
+      const vpW = eng.vpW;
+      const vpH = eng.vpH;
+      const remScale = eng.remScale;
+      const designVpW = vpW / remScale;
+      const designVpH = vpH / remScale;
+
+      // Optical vertical center accounts cleanly for fixed top navbar (~64px)
+      const vpCenterX = vpW * 0.5;
+      const vpCenterY = vpH * 0.5 + 16 * remScale;
+
+      const state = evaluateCameraTimeline(progress, layout, designVpW, designVpH);
+      const screenScale = state.camScale * remScale;
+
+      // 1. SVG Vector Route World Transform (contains paths + directional nib only; ZERO card text!)
+      if (svgWorldRef.current) {
+        svgWorldRef.current.style.transform = `translate3d(${vpCenterX.toFixed(1)}px, ${vpCenterY.toFixed(1)}px, 0) scale(${screenScale.toFixed(4)}) rotate(${state.camRot.toFixed(3)}deg) translate3d(${(-state.camX).toFixed(1)}px, ${(-state.camY).toFixed(1)}px, 0)`;
       }
-    );
 
-    observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [index, isFirst, isMobile]);
+      // 2. Infinite Camera-Locked Dot-Grid & Subtle Blueprint Backdrop (Single GPU transform layer)
+      if (dotBackdropRef.current) {
+        const modX = posMod(-state.camX, 130) - 65;
+        const modY = posMod(-state.camY, 130) - 65;
+        dotBackdropRef.current.style.transform = `scale(${screenScale.toFixed(4)}) translate3d(${modX.toFixed(2)}px, ${modY.toFixed(2)}px, 0)`;
+      }
 
-  // Realistic tactile paper & pushpin kinematics (100% pure 2D GPU-composited transform — zero 3D RenderPass split)
-  const unpinnedSwing = tilt + (isVisualLeft ? -5.5 : 5.5);
-  const stackBottomRotate = isRtl ? -1.8 : 1.8;
-  const stackMiddleRotate = isRtl ? 1.1 : -1.1;
+      // 3. Opening Section Title Overlay (glides cleanly upward as cinema zoom-in begins)
+      if (headerRef.current) {
+        headerRef.current.style.opacity = state.headerOpacity.toFixed(3);
+        headerRef.current.style.transform = `translate3d(0, ${state.headerY.toFixed(1)}px, 0)`;
+        headerRef.current.style.visibility = state.headerOpacity < 0.01 ? 'hidden' : 'visible';
+      }
 
-  return (
-    <div
-      ref={ref}
-      className="relative"
-      style={{ contain: 'layout style' }}
-    >
-      <motion.div
-        className="relative"
-        initial={
-          isMobile
-            ? false
-            : {
-                opacity: 0.002,
-                y: -14,
-                scale: 1.035,
-                rotate: unpinnedSwing,
-              }
+      // 4. Subtle Overhead Studio Desk-Lamp Vignette
+      if (vignetteRef.current) {
+        vignetteRef.current.style.opacity = state.vignetteOpacity.toFixed(3);
+      }
+
+      // 5. Screen-Space 1:1 Crisp Camera Projection for Each Card + Exact Arrival Reveal Triggers
+      const rad = (state.camRot * Math.PI) / 180;
+      const cosR = Math.cos(rad);
+      const sinR = Math.sin(rad);
+      const halfW = CARD_WORLD_W * 0.5 * remScale;
+      const pinLocalY = PIN_LOCAL_Y * remScale;
+      const scrollY = typeof window !== 'undefined' ? window.scrollY || window.pageYOffset || 0 : 0;
+      const isSettled = Math.abs(eng.targetProgress - eng.smoothProgress) < 0.0004;
+
+      let revealChanged = false;
+      while (eng.revealedState.length < layout.cards.length) {
+        eng.revealedState.push(false);
+      }
+
+      for (let i = 0; i < layout.cards.length; i++) {
+        const card = layout.cards[i];
+        const cardEl = cardLayerRefs.current[i];
+
+        // Exact reveal/hide trigger logic:
+        // - Card 01 reveals when #workflow rises into the viewport (hides cleanly when scrolling back above)
+        // - Cards 02..N reveal ONLY when the live dashed line actually reaches the pushpin (s >= 0.95)
+        //   and hide as soon as the line retracts away from the pushpin (s < 0.85)
+        const wasRevealed = Boolean(eng.revealedState[i]);
+        let nextRevealed = wasRevealed;
+
+        if (i === 0) {
+          const distFromTop = eng.trackTop - scrollY;
+          if (!wasRevealed && (distFromTop <= eng.vpH * 0.72 || progress > 0.001)) {
+            nextRevealed = true;
+          } else if (wasRevealed && distFromTop > eng.vpH * 0.84 && progress <= 0.001) {
+            nextRevealed = false;
+          }
+        } else {
+          const prevSegP = state.segmentProgress[i - 1] ?? 0;
+          if (!wasRevealed && prevSegP >= REVEAL_LINE_THRESHOLD) {
+            nextRevealed = true;
+          } else if (wasRevealed && prevSegP < HIDE_LINE_THRESHOLD) {
+            nextRevealed = false;
+          }
         }
-        animate={
-          isMobile
-            ? {
-                opacity: 1,
-                y: 0,
-                scale: 1,
-                rotate: tilt,
-              }
-            : isRevealed
-            ? {
-                opacity: 1,
-                y: 0,
-                scale: 1,
-                rotate: tilt,
-              }
-            : {
-                opacity: 0.002,
-                y: -10,
-                scale: 0.96,
-                rotate: tilt + (isVisualLeft ? 4.5 : -4.5),
-              }
+
+        if (nextRevealed !== wasRevealed) {
+          eng.revealedState[i] = nextRevealed;
+          revealChanged = true;
         }
-        transition={
-          isMobile
-            ? { duration: 0 }
-            : isRevealed
-            ? {
-                type: 'spring',
-                stiffness: 190,
-                damping: 21,
-                mass: 0.72,
-                opacity: { duration: 0.24, ease: [0.16, 1, 0.3, 1] },
-              }
-            : {
-                duration: 0.2,
-                ease: 'easeIn',
-              }
+
+        if (cardEl) {
+          const dx = card.pinX - state.camX;
+          const dy = card.pinY - state.camY;
+          const pinScreenX = vpCenterX + (dx * cosR - dy * sinR) * screenScale;
+          const pinScreenY = vpCenterY + (dx * sinR + dy * cosR) * screenScale;
+
+          const rawTx = pinScreenX - halfW;
+          const rawTy = pinScreenY - pinLocalY;
+          const tx = isSettled ? Math.round(rawTx) : rawTx;
+          const ty = isSettled ? Math.round(rawTy) : rawTy;
+
+          const focus = state.cardFocus[i] ?? 0.44;
+          cardEl.style.opacity = focus.toFixed(3);
+          cardEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${state.camScale.toFixed(4)}) rotate(${state.camRot.toFixed(3)}deg)`;
         }
-        style={{
-          transformOrigin: '50% 22px',
-          willChange: 'transform, opacity',
-          backfaceVisibility: 'hidden',
-        }}
-      >
-        {/* ── Paper Stack Behind: 100% Opaque Physical Sheets (Single flattened GPU card texture — zero child layer thrashing) ── */}
-        {/* Deepest backing sheet (Sheet 3) */}
-        <div
-          className="absolute inset-0 rounded-[1px] pointer-events-none overflow-hidden"
-          style={{
-            backgroundColor: step.paperEdge,
-            backgroundImage: 'linear-gradient(180deg, rgba(0,0,0,0.06) 0%, rgba(0,0,0,0.03) 100%)',
-            border: '1px solid rgba(0,0,0,0.10)',
-            boxShadow: isMobile
-              ? '0 3px 8px rgba(0,0,0,0.12)'
-              : '0 8px 18px -2px rgba(0,0,0,0.18)',
-            transformOrigin: '50% 22px',
-            transform: `translate3d(${isRtl ? -3 : 3}px, ${isMobile ? 3.5 : 5}px, 0) rotate(${stackBottomRotate}deg)`,
-          }}
-        />
+      }
 
-        {/* Middle backing sheet (Sheet 2) */}
-        <div
-          className="absolute inset-0 rounded-[1px] pointer-events-none overflow-hidden"
-          style={{
-            backgroundColor: step.paperBg,
-            backgroundImage: `linear-gradient(180deg, ${step.paperEdge}88 0%, rgba(0,0,0,0.03) 100%)`,
-            border: '1px solid rgba(0,0,0,0.08)',
-            boxShadow: isMobile
-              ? '0 2px 5px rgba(0,0,0,0.09)'
-              : '0 2px 6px rgba(0,0,0,0.11)',
-            transformOrigin: '50% 22px',
-            transform: `translate3d(${isRtl ? (isMobile ? 1.5 : 2) : (isMobile ? -1.5 : -2)}px, ${isMobile ? 2 : 2.5}px, 0) rotate(${stackMiddleRotate}deg)`,
-          }}
-        />
+      if (revealChanged) {
+        const snapshot: Record<number, boolean> = {};
+        for (let i = 0; i < eng.revealedState.length; i++) {
+          snapshot[i] = eng.revealedState[i];
+        }
+        setRevealedCards(snapshot);
+      }
 
-        {/* Main paper (Top Sheet) */}
-        <div
-          className="relative rounded-[1px] overflow-hidden"
-          style={{
-            background: step.paperBg,
-            border: '1px solid rgba(0,0,0,0.06)',
-            boxShadow: isMobile
-              ? '0 4px 12px rgba(0,0,0,0.11)'
-              : '0 10px 22px -4px rgba(0,0,0,0.14)',
-          }}
-        >
-          {/* Ruled lines — single integer-aligned GPU gradient (zero sub-pixel raster overhead) */}
-          <div
-            className="absolute inset-x-0 bottom-0 pointer-events-none"
-            style={{
-              top: isMobile ? '3.375rem' : '4.5rem',
-              opacity: 0.045,
-              backgroundImage: `repeating-linear-gradient(to bottom, #6b7280 0, #6b7280 1px, transparent 1px, transparent ${isMobile ? '1.125rem' : '1.375rem'})`,
-            }}
-          />
-          {/* Red margin (mirrored on right side for RTL Arabic writing) */}
-          <div
-            className="absolute top-0 bottom-0 pointer-events-none"
-            style={{ [isRtl ? 'right' : 'left']: isMobile ? '1.75rem' : '2.25rem', width: '1px', background: 'rgba(220,50,50,0.08)' }}
-          />
-          {/* Top adhesive */}
-          <div
-            className="absolute top-0 left-0 right-0 pointer-events-none"
-            style={{ height: '0.375rem', background: `linear-gradient(180deg, ${step.paperEdge}90, transparent)` }}
-          />
+      // 6. Zero-Ghost Progressive Dashed Ink Route (ONLY visible where drawn; hide 0-length round linecap dot)
+      for (let s = 0; s < layout.curves.length; s++) {
+        const routeEl = routePathRefs.current[s];
+        if (routeEl) {
+          const segP = state.segmentProgress[s] ?? 0;
+          if (segP <= 0.001) {
+            if (routeEl.style.opacity !== '0') {
+              routeEl.style.opacity = '0';
+            }
+          } else {
+            if (routeEl.style.opacity !== '1') {
+              routeEl.style.opacity = '1';
+            }
+            const dashStr =
+              segP >= 0.999
+                ? `${DASH_LEN} ${GAP_LEN}`
+                : buildProgressiveDashArray(segP * layout.curves[s].totalLength);
+            if (eng.lastDashCache[s] !== dashStr) {
+              eng.lastDashCache[s] = dashStr;
+              routeEl.setAttribute('stroke-dasharray', dashStr);
+            }
+          }
+        }
+      }
 
-          {/* Pushpin — anchored inside flattened card layer (no mid-spring SVG scale re-rasterization) */}
-          <div
-            className="flex justify-center pt-1.5 sm:pt-2 relative z-10"
-          >
-            <Pushpin color={step.pinColor} isMobile={isMobile} />
-          </div>
-
-          {/* Content — compact, proportional mobile sizing */}
-          <div className={`px-4 sm:px-7 pb-4 sm:pb-7 pt-0.5 sm:pt-2 relative z-10 ${isRtl ? 'text-right' : 'text-left'}`}>
-            {/* Header: Number and Title side-by-side */}
-            <div className="flex items-baseline gap-2 sm:gap-3 mb-1 sm:mb-2.5">
-              <span
-                className="text-lg sm:text-2xl font-black font-sans tracking-tight leading-none select-none shrink-0"
-                style={{ color: '#1a1a2e' }}
-              >
-                {step.num}
-              </span>
-              <h3 className="text-[0.95rem] sm:text-xl font-extrabold tracking-tight leading-snug" style={{ color: '#1a1a2e' }}>
-                {step.title}
-              </h3>
-            </div>
-            <div className="flex items-center gap-1 mb-2 sm:mb-4">
-              <div className="w-6 sm:w-8 h-[2.5px] sm:h-[3px] rounded-full" style={{ background: step.pinColor }} />
-              <div className="w-2.5 sm:w-3 h-[2.5px] sm:h-[3px] rounded-full" style={{ background: `${step.pinColor}40` }} />
-              <div className="w-1.5 h-[2.5px] sm:h-[3px] rounded-full" style={{ background: `${step.pinColor}20` }} />
-            </div>
-            <p className="text-[0.76rem] sm:text-[0.88rem] leading-[1.55] sm:leading-[1.65]" style={{ color: '#3d3d5c' }}>
-              {step.description}
-            </p>
-          </div>
-
-          {/* Corner fold (mirrored to bottom-left for RTL) */}
-          <div
-            className={`absolute bottom-0 ${isRtl ? 'left-0' : 'right-0'} pointer-events-none overflow-hidden`}
-            style={{ width: isMobile ? '1.125rem' : '1.5rem', height: isMobile ? '1.125rem' : '1.5rem' }}
-          >
-            <div
-              className={`absolute bottom-0 ${isRtl ? 'left-0' : 'right-0'} ${isMobile ? 'w-[1.5625rem] h-[1.5625rem]' : 'w-[2.125rem] h-[2.125rem]'}`}
-              style={{
-                background: isRtl
-                  ? `linear-gradient(225deg, ${step.paperBg} 48%, ${step.paperEdge} 50%, rgba(0,0,0,0.06) 52%, rgba(0,0,0,0.02) 100%)`
-                  : `linear-gradient(135deg, ${step.paperBg} 48%, ${step.paperEdge} 50%, rgba(0,0,0,0.06) 52%, rgba(0,0,0,0.02) 100%)`,
-              }}
-            />
-          </div>
-        </div>
-      </motion.div>
-    </div>
+      // 7. Subtle Directional Ink-Tip Indicator (fades cleanly before reaching the pushpin)
+      if (nibRef.current) {
+        if (state.nib.visible) {
+          nibRef.current.style.opacity = state.nib.opacity.toFixed(3);
+          nibRef.current.style.transform = `translate3d(${state.nib.x.toFixed(1)}px, ${state.nib.y.toFixed(1)}px, 0) rotate(${state.nib.angleDeg.toFixed(1)}deg)`;
+          if (nibStrokeRef.current) {
+            nibStrokeRef.current.style.color = state.nib.color;
+          }
+        } else if (nibRef.current.style.opacity !== '0') {
+          nibRef.current.style.opacity = '0';
+        }
+      }
+    },
+    [layout]
   );
-});
 
-StickyNoteCard.displayName = 'StickyNoteCard';
-
-/* ═══════════════════════════════════════════════════════════════════
-   Connector Segment — animated SVG between two cards
-   ═══════════════════════════════════════════════════════════════════ */
-const ConnectorSegment = memo(({
-  fromSide,
-  toSide,
-  index = 0,
-  isMobile,
-  isRtl,
-  isActive,
-  onReachChange,
-}: {
-  fromSide: 'left' | 'right';
-  toSide: 'left' | 'right';
-  fromColor?: string;
-  toColor?: string;
-  index?: number;
-  isMobile?: boolean;
-  isRtl?: boolean;
-  isActive: boolean;
-  onReachChange?: (idx: number, reached: boolean) => void;
-}) => {
-  const ref = useRef<HTMLDivElement>(null);
-
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: isMobile ? ['start 92%', 'end 68%'] : ['start 80%', 'end 54%'],
-  });
-
-  const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: isMobile ? 260 : 120,
-    damping: isMobile ? 32 : 26,
-    mass: isMobile ? 0.35 : 0.6,
-    restDelta: 0.001,
-  });
-
-  // Calculate actual visual position taking RTL into account
-  // In RTL, justify-start ('left') is rendered on the visual RIGHT (72%)
-  // and justify-end ('right') is rendered on the visual LEFT (28%)
-  // On mobile: both cards are centered vertically, so connector connects straight down center-to-center
-  const getVisualX = (side: 'left' | 'right') => {
-    if (isMobile) {
-      return 50;
-    }
-    const isVisualLeft = isRtl ? (side === 'right') : (side === 'left');
-    return isVisualLeft ? 28 : 72;
-  };
-
-  const fromXNum = getVisualX(fromSide);
-  const toXNum = getVisualX(toSide);
-
-  // Short, compact distance on mobile vs full generous distance on desktop
-  const svgHeight = isMobile ? 38 : 130;
-  const startY = 0;
-  const endY = svgHeight;
-  const cp1Y = svgHeight * 0.35;
-  const cp2Y = svgHeight * 0.65;
-
-  const d = isMobile
-    ? `M 50 0 C 48 ${svgHeight * 0.35}, 52 ${svgHeight * 0.65}, 50 ${svgHeight}`
-    : `M ${fromXNum} ${startY} C ${fromXNum} ${cp1Y}, ${toXNum} ${cp2Y}, ${toXNum} ${endY}`;
-
-  const isReachedRef = useRef(false);
-  const onReachChangeRef = useRef(onReachChange);
+  // Measure cached track coordinates & run demand-driven damped camera RAF loop
   useEffect(() => {
-    onReachChangeRef.current = onReachChange;
-  });
+    const trackEl = trackRef.current;
+    if (!trackEl || typeof window === 'undefined') return;
 
-  // Monitor line progress to trigger card reveal when touching and hide when retracting
-  useMotionValueEvent(smoothProgress, 'change', (latest) => {
-    if (!isActive) {
-      if (isReachedRef.current) {
-        isReachedRef.current = false;
-        onReachChangeRef.current?.(index + 1, false);
+    const eng = engineRef.current;
+
+    const tick = (now: number) => {
+      const dt = eng.lastTime ? Math.min((now - eng.lastTime) / 1000, 0.05) : 0.0166;
+      eng.lastTime = now;
+
+      const alpha = 1 - Math.exp(-13.5 * dt);
+      const diff = eng.targetProgress - eng.smoothProgress;
+
+      if (Math.abs(diff) < 0.00012) {
+        eng.smoothProgress = eng.targetProgress;
+        applyCameraFrame(eng.smoothProgress);
+        eng.rafId = 0;
+        eng.lastTime = 0;
+        return;
       }
-      return;
-    }
 
-    const revealThresh = isMobile ? 0.82 : 0.92;
-    const hideThresh = isMobile ? 0.65 : 0.78;
+      eng.smoothProgress += diff * alpha;
+      applyCameraFrame(eng.smoothProgress);
+      eng.rafId = requestAnimationFrame(tick);
+    };
 
-    if (latest >= revealThresh && !isReachedRef.current) {
-      isReachedRef.current = true;
-      onReachChangeRef.current?.(index + 1, true);
-    } else if (latest < hideThresh && isReachedRef.current) {
-      isReachedRef.current = false;
-      onReachChangeRef.current?.(index + 1, false);
-    }
-  });
-
-  // Synchronize on mount or when isActive updates
-  useEffect(() => {
-    if (!isActive) {
-      if (isReachedRef.current) {
-        isReachedRef.current = false;
-        onReachChangeRef.current?.(index + 1, false);
-      }
-      return;
-    }
-
-    const checkState = () => {
-      const rawVal = scrollYProgress.get();
-      const smoothVal = smoothProgress.get();
-      const currentVal = Math.max(rawVal, smoothVal);
-      const revealThresh = isMobile ? 0.82 : 0.92;
-      const hideThresh = isMobile ? 0.65 : 0.78;
-
-      if (currentVal >= revealThresh && !isReachedRef.current) {
-        isReachedRef.current = true;
-        onReachChangeRef.current?.(index + 1, true);
-      } else if (currentVal < hideThresh && isReachedRef.current) {
-        isReachedRef.current = false;
-        onReachChangeRef.current?.(index + 1, false);
+    const wakeLoop = () => {
+      if (!eng.rafId) {
+        eng.lastTime = 0;
+        eng.rafId = requestAnimationFrame(tick);
       }
     };
 
-    checkState();
-    const timer = setTimeout(checkState, 60);
-    return () => clearTimeout(timer);
-  }, [index, isActive, scrollYProgress, smoothProgress, isMobile]);
+    const measureMetrics = () => {
+      const rect = trackEl.getBoundingClientRect();
+      const scrollY = window.scrollY || window.pageYOffset || 0;
+      eng.trackTop = rect.top + scrollY;
+      eng.vpW = window.innerWidth;
+      eng.vpH = window.innerHeight;
+      const rootFs = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      eng.remScale = rootFs / 16;
+      eng.scrollableH = Math.max(1, rect.height - eng.vpH);
 
-  // Transform scroll progress to hardware-accelerated clipPath for drawing the line
-  // If not active yet, clipPath hides the line completely without causing layout reflows
-  const progress = useTransform(smoothProgress, (val) => (isActive ? val : 0));
-  const clipInset = useTransform(progress, (v) => `inset(0 0 ${(1 - Math.max(0, Math.min(1, v))) * 100}% 0)`);
+      const raw = Math.max(0, Math.min(1, (scrollY - eng.trackTop) / eng.scrollableH));
+      eng.targetProgress = raw;
+      eng.smoothProgress = raw;
+      eng.inView = rect.bottom > -260 && rect.top < eng.vpH + 260;
 
-  const svgHeightRem = isMobile ? '2.375rem' : '8.125rem';
+      applyCameraFrame(raw);
+    };
+
+    const handleScroll = () => {
+      const scrollY = window.scrollY || window.pageYOffset || 0;
+      const raw = Math.max(0, Math.min(1, (scrollY - eng.trackTop) / eng.scrollableH));
+
+      // Check Card 01 entry/exit while scrolling toward/away from #workflow even at progress === 0
+      const distFromTop = eng.trackTop - scrollY;
+      const shouldCard0Change =
+        (!eng.revealedState[0] && distFromTop <= eng.vpH * 0.72) ||
+        (eng.revealedState[0] && distFromTop > eng.vpH * 0.84 && raw <= 0.001);
+
+      if (shouldCard0Change) {
+        applyCameraFrame(eng.smoothProgress);
+      }
+
+      if (Math.abs(raw - eng.targetProgress) > 0.00005) {
+        eng.targetProgress = raw;
+        if (eng.inView) {
+          wakeLoop();
+        }
+      }
+    };
+
+    measureMetrics();
+
+    const t1 = window.setTimeout(measureMetrics, 220);
+    const t2 = window.setTimeout(measureMetrics, 850);
+    const t3 = window.setTimeout(measureMetrics, 1800);
+
+    const io =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            ([entry]) => {
+              const wasInView = eng.inView;
+              eng.inView = entry.isIntersecting;
+              if (eng.inView && !wasInView) {
+                const rect = trackEl.getBoundingClientRect();
+                const scrollY = window.scrollY || window.pageYOffset || 0;
+                eng.trackTop = rect.top + scrollY;
+                eng.scrollableH = Math.max(1, rect.height - window.innerHeight);
+                const rootFs = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+                eng.remScale = rootFs / 16;
+                const raw = Math.max(0, Math.min(1, (scrollY - eng.trackTop) / eng.scrollableH));
+                eng.targetProgress = raw;
+                eng.smoothProgress = raw;
+                applyCameraFrame(raw);
+              } else if (!eng.inView && eng.rafId) {
+                cancelAnimationFrame(eng.rafId);
+                eng.rafId = 0;
+              }
+            },
+            { rootMargin: '260px 0px 260px 0px' }
+          )
+        : null;
+    io?.observe(trackEl);
+
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            measureMetrics();
+          })
+        : null;
+    ro?.observe(trackEl);
+    if (document.body) ro?.observe(document.body);
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', measureMetrics, { passive: true });
+
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
+      io?.disconnect();
+      ro?.disconnect();
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', measureMetrics);
+      if (eng.rafId) {
+        cancelAnimationFrame(eng.rafId);
+        eng.rafId = 0;
+      }
+    };
+  }, [applyCameraFrame]);
 
   return (
-    <div ref={ref} className="w-full relative" style={{ height: svgHeightRem }}>
-      {/* Dashed line revealed on scroll via GPU-promoted clipPath layer (zero SVG vector repaint) */}
-      <motion.div
-        className="absolute inset-0 overflow-hidden pointer-events-none"
-        style={{
-          clipPath: clipInset,
-          willChange: 'clip-path',
-          transform: 'translateZ(0)',
-          backfaceVisibility: 'hidden',
-        }}
+    <div
+      ref={trackRef}
+      className="relative w-full"
+      style={{ height: `${trackHeightVh}vh` }}
+    >
+      {/* ── Sticky 100vh Cinema Camera Viewport ── */}
+      <div
+        className="sticky top-0 h-screen w-full overflow-hidden bg-transparent select-none"
+        style={{ contain: 'layout style paint' }}
       >
-        <svg
-          className="w-full pointer-events-none"
-          style={{ height: svgHeightRem, minHeight: svgHeightRem, transform: 'translateZ(0)' }}
-          viewBox={`0 0 100 ${svgHeight}`}
-          preserveAspectRatio="none"
-          fill="none"
+        {/* 1. Infinite Camera-Locked Architectural Dot-Grid Backdrop (1 GPU layer, 0ms paint) */}
+        <div
+          ref={dotBackdropRef}
+          aria-hidden="true"
+          className="absolute -inset-[60%] pointer-events-none z-0 bg-[radial-gradient(circle_at_center,rgba(15,23,42,0.22)_1.25px,transparent_1.25px),linear-gradient(to_right,rgba(148,163,184,0.055)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,0.055)_1px,transparent_1px)] dark:bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.20)_1.25px,transparent_1.25px),linear-gradient(to_right,rgba(148,163,184,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,0.06)_1px,transparent_1px)]"
+          style={{
+            backgroundSize: '26px 26px, 130px 130px, 130px 130px',
+            willChange: 'transform',
+            backfaceVisibility: 'hidden',
+            transformOrigin: '50% 50%',
+          }}
+        />
+
+        {/* 2. Seamless Top & Bottom Section Blend into Page Background */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 inset-x-0 h-24 bg-gradient-to-b from-background via-background/60 to-transparent z-30"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 inset-x-0 h-24 bg-gradient-to-t from-background via-background/65 to-transparent z-30"
+        />
+
+        {/* 3. Subtle Overhead Studio Desk-Lamp Vignette */}
+        <div
+          ref={vignetteRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-30"
+          style={{ opacity: 0, willChange: 'opacity' }}
         >
-          <path
-            d={d}
-            className="stroke-zinc-800 dark:stroke-white"
-            strokeWidth={isMobile ? "2" : "2.4"}
-            strokeDasharray={isMobile ? "5 5" : "7 7"}
-            strokeLinecap="round"
-            fill="none"
-            vectorEffect="non-scaling-stroke"
+          <div
+            className="hidden dark:block absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(ellipse 68% 66% at 50% 52%, rgba(255,255,255,0.02) 0%, transparent 58%, rgba(0,0,0,0.58) 100%)',
+            }}
           />
-        </svg>
-      </motion.div>
+          <div
+            className="block dark:hidden absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(ellipse 70% 68% at 50% 52%, rgba(255,255,255,0.20) 0%, transparent 64%, rgba(15,23,42,0.08) 100%)',
+            }}
+          />
+        </div>
+
+        {/* 4. Opening Section Title Overlay (Framed Cleanly Above Centered Card 01 -> Lifts Away on Zoom) */}
+        <div
+          ref={headerRef}
+          className="pointer-events-none absolute top-[5.5rem] inset-x-0 z-30 px-6 text-center"
+          style={{ willChange: 'transform, opacity' }}
+        >
+          <div className="max-w-3xl mx-auto">
+            <h2 className="text-3xl md:text-4xl lg:text-5xl font-extrabold text-foreground tracking-tight leading-[1.15] mb-3">
+              <SplitText text={title} delay={25} duration={0.45} />
+            </h2>
+            {subtitle && (
+              <div className="max-w-2xl mx-auto">
+                <BlurText
+                  text={subtitle}
+                  delay={18}
+                  className="text-base md:text-lg text-muted-foreground leading-relaxed"
+                />
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 5. SVG Live Dashed Ink Route World (Pure Vector Paths + Nib, ZERO Ghost Pre-Trail) */}
+        <div
+          ref={svgWorldRef}
+          className="absolute top-0 left-0 z-10 origin-top-left pointer-events-none"
+          style={{
+            willChange: 'transform',
+            backfaceVisibility: 'hidden',
+          }}
+        >
+          <svg
+            width={svgBounds.width}
+            height={svgBounds.height}
+            viewBox={`${svgBounds.minX} ${svgBounds.minY} ${svgBounds.width} ${svgBounds.height}`}
+            className="pointer-events-none overflow-visible"
+            style={{
+              position: 'absolute',
+              left: `${svgBounds.minX}px`,
+              top: `${svgBounds.minY}px`,
+            }}
+            fill="none"
+            aria-hidden="true"
+          >
+            {layout.curves.map((curve, idx) => (
+              <path
+                key={`curve_${idx}`}
+                ref={(el) => {
+                  routePathRefs.current[idx] = el;
+                }}
+                d={curve.d}
+                className="stroke-zinc-900 dark:stroke-white"
+                strokeWidth="3"
+                strokeDasharray="0 99999"
+                strokeLinecap="round"
+                fill="none"
+                style={{ opacity: 0 }}
+              />
+            ))}
+          </svg>
+
+          {/* Subtle Directional Ink-Tip Chevron Riding the Live Route */}
+          <div
+            ref={nibRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 left-0 z-20"
+            style={{
+              opacity: 0,
+              willChange: 'transform, opacity',
+              marginLeft: '-13px',
+              marginTop: '-13px',
+            }}
+          >
+            <svg
+              ref={nibStrokeRef}
+              width="26"
+              height="26"
+              viewBox="0 0 26 26"
+              fill="none"
+              style={{ color: '#10B981' }}
+            >
+              <path
+                d="M 10.5 8.5 L 17.5 13 L 10.5 17.5"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+        </div>
+
+        {/* 6. Standalone Native-Resolution Physical Sticky Note Layers
+            Outer div: camera-projected 1:1 position & zoom (scale <= 1.000 -> razor-sharp text)
+            Inner motion.div: EXACT original StickyNoteCard reveal & hide spring animation */}
+        <div className="pointer-events-none absolute inset-0 z-20">
+          {steps.map((step, i) => {
+            const card = layout.cards[i];
+            const tilt = card?.tilt ?? 0;
+            const isVisualLeft = card?.isVisualLeft ?? (i % 2 === 0);
+            const unpinnedSwing = tilt + (isVisualLeft ? -5.5 : 5.5);
+            const isRevealed = Boolean(revealedCards[i]);
+
+            return (
+              <div
+                key={step.num + i}
+                ref={(el) => {
+                  cardLayerRefs.current[i] = el;
+                }}
+                className="absolute top-0 left-0"
+                style={{
+                  width: '41.25rem',
+                  transformOrigin: '50% 1.625rem',
+                  willChange: 'transform, opacity',
+                  backfaceVisibility: 'hidden',
+                }}
+              >
+                <motion.div
+                  className="relative"
+                  initial={{
+                    opacity: 0.002,
+                    y: -14,
+                    scale: 1.035,
+                    rotate: unpinnedSwing,
+                  }}
+                  animate={
+                    isRevealed
+                      ? {
+                          opacity: 1,
+                          y: 0,
+                          scale: 1,
+                          rotate: tilt,
+                        }
+                      : {
+                          opacity: 0.002,
+                          y: -10,
+                          scale: 0.96,
+                          rotate: tilt + (isVisualLeft ? 4.5 : -4.5),
+                        }
+                  }
+                  transition={
+                    isRevealed
+                      ? {
+                          type: 'spring',
+                          stiffness: 190,
+                          damping: 21,
+                          mass: 0.72,
+                          opacity: { duration: 0.24, ease: [0.16, 1, 0.3, 1] },
+                        }
+                      : {
+                          duration: 0.2,
+                          ease: 'easeIn',
+                        }
+                  }
+                  style={{
+                    transformOrigin: '50% 1.625rem',
+                    willChange: 'transform, opacity',
+                    backfaceVisibility: 'hidden',
+                  }}
+                >
+                  <WorkflowPaperCard step={step} isMobile={false} isRtl={isRtl} />
+                </motion.div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
-});
-
-ConnectorSegment.displayName = 'ConnectorSegment';
+};
 
 /* ═══════════════════════════════════════════════════════════════════
-   Main Component
+   Main HowItWorks Section (Cinema Desktop + Native-Fast Mobile Flow)
    ═══════════════════════════════════════════════════════════════════ */
 const HowItWorks = () => {
   const { t, currentLang, currentDirection } = useLanguage();
   const isRtl = currentDirection === 'rtl' || currentLang === 'ar';
   const isAr = currentLang === 'ar';
-  const [stepsData, setStepsData] = useState<Step[]>(() => {
+
+  const [stepsData, setStepsData] = useState<WorkflowStepItem[]>(() => {
     try {
       const cached = localStorage.getItem('portfolio_workflow');
       return cached ? JSON.parse(cached) : [];
@@ -550,75 +654,72 @@ const HowItWorks = () => {
   });
   const [settings, setSettings] = useState<PortfolioSettings | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(() => stepsData.length === 0);
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false
-  );
-  const [revealedCards, setRevealedCards] = useState<Record<number, boolean>>({});
 
-  const handleRevealChange = useCallback((idx: number, revealed: boolean) => {
-    setRevealedCards((prev) => {
-      if (prev[idx] === revealed) return prev;
-      // On mobile: once a card is revealed, keep it revealed to prevent scroll-triggered re-renders
-      if (isMobile && !revealed) return prev;
-      const next = { ...prev, [idx]: revealed };
-      // On desktop: when a card is hidden (scrolling up), also hide all subsequent cards
-      if (!revealed && !isMobile) {
-        Object.keys(next).forEach((key) => {
-          const numKey = Number(key);
-          if (numKey > idx) {
-            next[numKey] = false;
-          }
-        });
-      }
-      return next;
-    });
-  }, [isMobile]);
+  // Desktop cinema mode runs strictly on >= 1024px fine-pointer devices without reduced-motion preference
+  const [useCinemaMode, setUseCinemaMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.innerWidth >= 1024 &&
+      !window.matchMedia('(pointer: coarse)').matches &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  });
 
   useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768);
-    check();
-    window.addEventListener('resize', check);
-    return () => window.removeEventListener('resize', check);
+    if (typeof window === 'undefined') return;
+    const coarseMq = window.matchMedia('(pointer: coarse)');
+    const reducedMq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const evaluate = () => {
+      setUseCinemaMode(window.innerWidth >= 1024 && !coarseMq.matches && !reducedMq.matches);
+    };
+    evaluate();
+    window.addEventListener('resize', evaluate, { passive: true });
+    coarseMq.addEventListener?.('change', evaluate);
+    reducedMq.addEventListener?.('change', evaluate);
+    return () => {
+      window.removeEventListener('resize', evaluate);
+      coarseMq.removeEventListener?.('change', evaluate);
+      reducedMq.removeEventListener?.('change', evaluate);
+    };
   }, []);
 
   useEffect(() => {
     const fetchWorkflowAndSettings = () => {
-      Promise.allSettled([
-        api.get('/workflow'),
-        api.get('/settings')
-      ]).then(([wfRes, settRes]) => {
-        if (settRes.status === 'fulfilled' && settRes.value.data?.data) {
-          setSettings(settRes.value.data.data);
-        }
-        if (wfRes.status === 'fulfilled') {
-          const data = wfRes.value.data?.data;
-          if (Array.isArray(data) && data.length > 0) {
-            const enabledSteps = data.filter((s: WorkflowStepApiData) => s.isEnabled !== false);
-            if (enabledSteps.length > 0) {
-              const mapped: Step[] = enabledSteps.map((s: WorkflowStepApiData, idx: number) => {
-                const fallbackSide: 'left' | 'right' = idx % 2 === 0 ? 'left' : 'right';
-                return {
-                  num: s.num || String(idx + 1).padStart(2, '0'),
-                  title: s.title,
-                  titleAr: s.titleAr ?? undefined,
-                  description: s.description,
-                  descriptionAr: s.descriptionAr ?? undefined,
-                  pinColor: s.pinColor || (idx % 2 === 0 ? '#E8732A' : '#3B7DD8'),
-                  tilt: typeof s.tilt === 'number' ? s.tilt : (idx % 2 === 0 ? -2.5 : 2.5),
-                  side: (s.side === 'left' || s.side === 'right') ? s.side : fallbackSide,
-                  paperBg: s.paperBg || '#FFF8DC',
-                  paperEdge: s.paperEdge || '#F5E6B8',
-                };
-              });
-              const mappedJson = JSON.stringify(mapped);
-              setStepsData((prev) => (JSON.stringify(prev) === mappedJson ? prev : mapped));
-              try {
-                localStorage.setItem('portfolio_workflow', mappedJson);
-              } catch { }
+      Promise.allSettled([api.get('/workflow'), api.get('/settings')])
+        .then(([wfRes, settRes]) => {
+          if (settRes.status === 'fulfilled' && settRes.value.data?.data) {
+            setSettings(settRes.value.data.data);
+          }
+          if (wfRes.status === 'fulfilled') {
+            const data = wfRes.value.data?.data;
+            if (Array.isArray(data) && data.length > 0) {
+              const enabledSteps = data.filter((s: WorkflowStepApiData) => s.isEnabled !== false);
+              if (enabledSteps.length > 0) {
+                const mapped: WorkflowStepItem[] = enabledSteps.map((s: WorkflowStepApiData, idx: number) => {
+                  const fallbackSide: 'left' | 'right' = idx % 2 === 0 ? 'left' : 'right';
+                  return {
+                    num: s.num || String(idx + 1).padStart(2, '0'),
+                    title: s.title,
+                    titleAr: s.titleAr ?? undefined,
+                    description: s.description,
+                    descriptionAr: s.descriptionAr ?? undefined,
+                    pinColor: s.pinColor || (idx % 2 === 0 ? '#E8732A' : '#3B7DD8'),
+                    tilt: typeof s.tilt === 'number' ? s.tilt : idx % 2 === 0 ? -2.5 : 2.5,
+                    side: s.side === 'left' || s.side === 'right' ? s.side : fallbackSide,
+                    paperBg: s.paperBg || '#FFF8DC',
+                    paperEdge: s.paperEdge || '#F5E6B8',
+                  };
+                });
+                const mappedJson = JSON.stringify(mapped);
+                setStepsData((prev) => (JSON.stringify(prev) === mappedJson ? prev : mapped));
+                try {
+                  localStorage.setItem('portfolio_workflow', mappedJson);
+                } catch {}
+              }
             }
           }
-        }
-      }).finally(() => setIsLoading(false));
+        })
+        .finally(() => setIsLoading(false));
     };
 
     fetchWorkflowAndSettings();
@@ -629,26 +730,36 @@ const HowItWorks = () => {
   }, []);
 
   const resolveField = (key: string, arVal?: string, enVal?: string, fallback?: string) => {
-    if (isAr) {
-      return t(key, arVal || fallback);
-    }
+    if (isAr) return t(key, arVal || fallback);
     return t(key, enVal || fallback);
   };
 
+  const displayTitle = resolveField(
+    'workflow.title',
+    settings?.workflowTitleAr,
+    settings?.workflowTitle,
+    'How I Engineer Digital Products'
+  );
+  const displaySubtitle = resolveField(
+    'workflow.subtitle',
+    settings?.workflowSubtitleAr,
+    settings?.workflowSubtitle,
+    'A structured, end-to-end development process ensuring total reliability and business alignment.'
+  );
 
-  const displayTitle = resolveField('workflow.title', settings?.workflowTitleAr, settings?.workflowTitle, 'How I Engineer Digital Products');
-  const displaySubtitle = resolveField('workflow.subtitle', settings?.workflowSubtitleAr, settings?.workflowSubtitle, 'A structured, end-to-end development process ensuring total reliability and business alignment.');
-
-  const displaySteps = stepsData.map((step) => {
-    if (isAr) {
-      return {
-        ...step,
-        title: step.titleAr || step.title,
-        description: step.descriptionAr || step.description,
-      };
-    }
-    return step;
-  });
+  const displaySteps = useMemo(
+    () =>
+      stepsData.map((step) =>
+        isAr
+          ? {
+              ...step,
+              title: step.titleAr || step.title,
+              description: step.descriptionAr || step.description,
+            }
+          : step
+      ),
+    [stepsData, isAr]
+  );
 
   if (displaySteps.length === 0) {
     return (
@@ -670,105 +781,89 @@ const HowItWorks = () => {
     );
   }
 
+  /* ─── Desktop Cinematic Camera-Guided Pinboard Journey ─── */
+  if (useCinemaMode) {
+    return (
+      <section
+        id="workflow"
+        className="relative isolate scroll-mt-0 bg-transparent"
+        aria-label="Engineering process and workflow"
+      >
+        <DesktopCinemaWorkflow
+          steps={displaySteps}
+          title={displayTitle}
+          subtitle={displaySubtitle}
+          isRtl={isRtl}
+        />
+      </section>
+    );
+  }
+
+  /* ─── Mobile, Touch Tablets & Reduced-Motion Clean Vertical Pinboard Flow ─── */
   return (
     <section
       id="workflow"
-      className="relative isolate scroll-mt-24 py-12 sm:py-14 md:py-16 lg:py-20 px-4 sm:px-6 lg:px-8 bg-transparent overflow-x-clip overflow-y-visible"
+      className="relative isolate scroll-mt-24 py-12 sm:py-14 md:py-16 px-4 sm:px-6 bg-transparent overflow-x-clip"
       style={{ contain: 'layout style' }}
       aria-label="Engineering process and workflow"
     >
-      {/* ── Seamless Dot Grid Background System (Isolated paint layer without forcing giant 1440x2300 VRAM allocation) ── */}
+      {/* Seamless Dot Grid Background */}
       <div
         className="absolute inset-0 pointer-events-none z-0 overflow-hidden select-none"
         style={{ contain: 'strict' }}
         aria-hidden="true"
       >
-        {/* Pure, plain Dot Grid Pattern Layer */}
-        <div
-          className="absolute inset-0 [background-size:1.5rem_1.5rem] bg-[radial-gradient(circle_at_center,rgba(15,23,42,0.22)_1.25px,transparent_1.25px)] dark:bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.2)_1.25px,transparent_1.25px)]"
-        />
-        {/* Universal smooth top & bottom blend into page background */}
-        <div className="absolute top-0 inset-x-0 h-20 sm:h-28 md:h-36 bg-gradient-to-b from-background to-transparent pointer-events-none" />
-        <div className="absolute bottom-0 inset-x-0 h-20 sm:h-28 md:h-36 bg-gradient-to-t from-background to-transparent pointer-events-none" />
+        <div className="absolute inset-0 [background-size:1.5rem_1.5rem] bg-[radial-gradient(circle_at_center,rgba(15,23,42,0.22)_1.25px,transparent_1.25px)] dark:bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.2)_1.25px,transparent_1.25px)]" />
+        <div className="absolute top-0 inset-x-0 h-20 sm:h-28 bg-gradient-to-b from-background to-transparent pointer-events-none" />
+        <div className="absolute bottom-0 inset-x-0 h-20 sm:h-28 bg-gradient-to-t from-background to-transparent pointer-events-none" />
       </div>
 
-      <div className="max-w-5xl mx-auto relative z-10">
-        {/* Header */}
-        {isMobile ? (
-          <div className="text-center mb-8 sm:mb-10 md:mb-12 px-2">
-            <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-extrabold text-foreground tracking-tight leading-[1.15] mb-3 sm:mb-4">
-              {displayTitle}
-            </h2>
-            {displaySubtitle && (
-              <div className="max-w-2xl mx-auto">
-                <p className="text-base md:text-lg text-muted-foreground leading-relaxed">
-                  {displaySubtitle}
-                </p>
-              </div>
-            )}
-          </div>
-        ) : (
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: '-60px' }}
-            transition={{ duration: 0.6, ease: 'easeOut' }}
-            className="text-center mb-8 sm:mb-10 md:mb-12 px-2"
-          >
-            <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-extrabold text-foreground tracking-tight leading-[1.15] mb-3 sm:mb-4">
-              <SplitText
-                text={displayTitle}
-                delay={30}
-                duration={0.5}
-              />
-            </h2>
-            <div className="max-w-2xl mx-auto">
-              <BlurText
-                text={displaySubtitle}
-                delay={20}
-                className="text-base md:text-lg text-muted-foreground leading-relaxed"
-              />
-            </div>
-          </motion.div>
-        )}
+      <div className="max-w-3xl mx-auto relative z-10">
+        <div className="text-center mb-8 sm:mb-10 px-2">
+          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-foreground tracking-tight leading-[1.15] mb-3">
+            {displayTitle}
+          </h2>
+          {displaySubtitle && (
+            <p className="text-base md:text-lg text-muted-foreground leading-relaxed max-w-2xl mx-auto">
+              {displaySubtitle}
+            </p>
+          )}
+        </div>
 
-        {/* Cards + connectors interleaved (clean centered column on mobile, unified zig-zag on desktop) */}
-        <div className="relative">
-          {displaySteps.map((step, i) => (
-            <div key={step.num + i} className="mb-5 sm:mb-6 md:mb-0 last:mb-0">
-              {/* Card row: centered column on mobile with clean simple gap, alternating zig-zag on desktop */}
-              <div className={`flex justify-center ${step.side === 'right' ? 'md:justify-end' : 'md:justify-start'}`}>
-                <div className="w-[82%] max-w-[17.8125rem] sm:max-w-[20rem] md:w-full md:max-w-[24.375rem] lg:max-w-[26.25rem]">
-                  <StickyNoteCard
-                    step={step}
-                    index={i}
-                    isMobile={isMobile}
-                    isRtl={isRtl}
-                    isFirst={i === 0}
-                    isRevealed={isMobile ? true : Boolean(revealedCards[i])}
-                    onRevealChange={handleRevealChange}
-                  />
+        <div className="flex flex-col items-center">
+          {displaySteps.map((step, i) => {
+            const baseTilt = isRtl ? -step.tilt : step.tilt;
+            const subtleTilt = baseTilt * 0.42;
+            return (
+              <div key={step.num + i} className="w-full flex flex-col items-center">
+                <div
+                  className="w-[88%] max-w-[20.5rem] sm:max-w-[24rem]"
+                  style={{ transform: `rotate(${subtleTilt.toFixed(2)}deg)` }}
+                >
+                  <WorkflowPaperCard step={step} isMobile isRtl={isRtl} />
                 </div>
-              </div>
 
-              {/* Connector between this card and the next (DESKTOP ONLY — hidden & unmounted on mobile) */}
-              {i < displaySteps.length - 1 && !isMobile && (
-                <div className="hidden md:block">
-                  <ConnectorSegment
-                    fromSide={step.side}
-                    toSide={displaySteps[i + 1].side}
-                    fromColor={step.pinColor}
-                    toColor={displaySteps[i + 1].pinColor}
-                    index={i}
-                    isMobile={false}
-                    isRtl={isRtl}
-                    isActive={Boolean(revealedCards[i])}
-                    onReachChange={handleRevealChange}
-                  />
-                </div>
-              )}
-            </div>
-          ))}
+                {i < displaySteps.length - 1 && (
+                  <svg
+                    width="32"
+                    height="42"
+                    viewBox="0 0 32 42"
+                    fill="none"
+                    className="my-1 pointer-events-none select-none"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M 16 2 C 12 14, 20 28, 16 40"
+                      className="stroke-zinc-700/75 dark:stroke-white/75"
+                      strokeWidth="2"
+                      strokeDasharray="5 5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>
@@ -776,4 +871,3 @@ const HowItWorks = () => {
 };
 
 export default HowItWorks;
-
