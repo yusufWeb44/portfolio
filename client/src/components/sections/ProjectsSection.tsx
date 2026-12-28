@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { motion, useScroll, useTransform, MotionValue } from 'framer-motion';
 import { ArrowRight, ArrowUpRight, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -55,22 +55,22 @@ const ProjectMediaVisual = ({
 
   if (coverImage) {
     return (
-      <div className="w-full h-full relative overflow-hidden group">
+      <div className="relative w-full h-full overflow-hidden group bg-zinc-100/80 dark:bg-zinc-900/90">
         <img
           src={getMediaUrl(coverImage)}
           alt={project.title}
           width={700}
-          height={450}
-          className="w-full h-full object-cover select-none transition-transform duration-700 group-hover:scale-105"
+          height={438}
+          className="absolute inset-0 w-full h-full object-cover object-center select-none transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
           loading="lazy"
           decoding="async"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent opacity-55" />
       </div>
     );
   }
 
-  // Atmospheric gradients matching the Healio reference aesthetic
+  // Clean architectural fallback surface (zero blurry floating blobs)
   const ambientGradients = [
     'from-[#0b1424] via-[#10203a] to-[#070c16]',
     'from-[#0d1627] via-[#131f38] to-[#080d18]',
@@ -82,8 +82,10 @@ const ProjectMediaVisual = ({
     <div
       className={`w-full h-full relative overflow-hidden bg-gradient-to-br ${gradient} flex items-center justify-center select-none p-6`}
     >
-      <div className="absolute -top-12 -left-12 w-52 h-52 bg-blue-500/25 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-12 -right-12 w-56 h-56 bg-amber-500/20 rounded-full blur-3xl pointer-events-none" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-20 [background-size:1.5rem_1.5rem] bg-[linear-gradient(to_right,rgba(255,255,255,0.12)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.12)_1px,transparent_1px)]"
+      />
       <div className="absolute inset-0 bg-radial from-transparent to-black/40 pointer-events-none" />
 
       {/* Iconic Geometric Shapes Logo */}
@@ -94,7 +96,7 @@ const ProjectMediaVisual = ({
       </div>
 
       {/* Minimalistic corner branding tag */}
-      <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 text-[10px] font-mono tracking-widest uppercase text-white/30 font-medium">
+      <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 text-[0.625rem] font-mono tracking-widest uppercase text-white/35 font-medium">
         {(project.slug || project.title || 'PRJ').split('-')[0].toUpperCase()}
       </div>
     </div>
@@ -118,16 +120,16 @@ const MobileProjectCard = ({
   const formattedNumber = String(i + 1).padStart(2, '0');
 
   return (
-    <div className="w-full rounded-2xl md:rounded-3xl border border-slate-200/90 dark:border-white/[0.12] bg-background dark:bg-zinc-950/80 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.08),0_12px_36px_-4px_rgba(0,0,0,0.14)] dark:shadow-[0_20px_40px_-15px_rgba(0,0,0,0.8)] overflow-hidden transition-all duration-300 hover:border-slate-300 dark:hover:border-white/20">
-      {/* 1. Cover Image at Top (Clean, without overlaid badge) */}
-      <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] overflow-hidden bg-muted/20 border-b border-slate-200/70 dark:border-white/[0.08] group">
+    <div className="w-full rounded-2xl md:rounded-3xl border border-slate-200/90 dark:border-white/[0.12] bg-background dark:bg-zinc-950/80 shadow-[0_4px_20px_-2px_rgba(0,0,0,0.08),0_12px_36px_-4px_rgba(0,0,0,0.14)] dark:shadow-[0_20px_40px_-15px_rgba(0,0,0,0.8)] overflow-hidden transition-all duration-300 hover:border-slate-300 dark:hover:border-white/20 flex flex-col">
+      {/* 1. Cover Image at Top (Consistent 16:10 aspect ratio across all cards) */}
+      <div className="relative w-full aspect-[16/10] overflow-hidden bg-zinc-100/80 dark:bg-zinc-900/90 border-b border-slate-200/70 dark:border-white/[0.08] group shrink-0">
         {coverImage ? (
           <img
             src={getMediaUrl(coverImage)}
             alt={project.title}
             width={900}
-            height={500}
-            className="w-full h-full object-cover select-none transition-transform duration-700 group-hover:scale-105"
+            height={562}
+            className="absolute inset-0 w-full h-full object-cover object-center select-none transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
             loading="lazy"
             decoding="async"
           />
@@ -138,60 +140,63 @@ const MobileProjectCard = ({
         )}
       </div>
 
-      {/* 2. Content Body (Matching Desktop structure, numbering & labels 1:1, perfectly scaled for phone & tablet) */}
-      <div className={`p-4 sm:p-5 md:p-6 lg:p-7 flex flex-col ${isAr ? 'text-right' : 'text-left'}`}>
+      {/* 2. Content Body (Uniform rhythm, strict clamping, and pinned bottom CTA) */}
+      <div className={`p-4 sm:p-5 md:p-6 flex flex-col flex-1 min-h-0 ${isAr ? 'text-right' : 'text-left'}`}>
         {/* Numbering + Category + Year */}
-        <div className="flex items-baseline gap-2.5 sm:gap-3 mb-1.5 md:mb-2 justify-start">
-          <span className="text-xl sm:text-2xl md:text-3xl font-black font-sans tracking-tight text-foreground dark:text-white leading-none select-none">
+        <div className="flex items-baseline gap-2.5 sm:gap-3 mb-1.5 md:mb-2 justify-start shrink-0">
+          <span className="text-xl sm:text-2xl md:text-[1.75rem] font-black font-sans tracking-tight tabular-nums text-foreground dark:text-white leading-none select-none shrink-0">
             {formattedNumber}
           </span>
           {(project.year || displayCategory) && (
-            <span className="text-[11px] sm:text-xs md:text-[13px] font-mono font-bold uppercase tracking-wider text-muted-foreground/80 dark:text-zinc-400 inline-flex items-center gap-1.5 truncate">
+            <span className="text-[0.6875rem] sm:text-xs font-mono font-bold uppercase tracking-wider text-muted-foreground/80 dark:text-zinc-400 inline-flex items-center gap-1.5 min-w-0 truncate">
               {displayCategory && <span className="truncate">{displayCategory}</span>}
-              {displayCategory && project.year && <span className="text-muted-foreground/50">•</span>}
-              {project.year && <span dir="ltr">{project.year}</span>}
+              {displayCategory && project.year && <span className="text-muted-foreground/50 shrink-0">•</span>}
+              {project.year && <span dir="ltr" className="tabular-nums shrink-0">{project.year}</span>}
             </span>
           )}
         </div>
 
-        {/* Title */}
-        <h3 className="text-lg sm:text-xl md:text-2xl font-bold tracking-tight text-foreground dark:text-white mb-2 md:mb-2.5 leading-snug">
+        {/* Title (strictly clamped to max 2 lines) */}
+        <h3 className="text-lg sm:text-xl md:text-2xl font-bold tracking-tight text-foreground dark:text-white mb-2 leading-snug line-clamp-2 shrink-0">
           {displayTitle}
         </h3>
 
         {/* Description / Bio */}
-        <p className="text-xs sm:text-[13px] md:text-sm lg:text-[14.5px] text-muted-foreground dark:text-zinc-300 leading-relaxed line-clamp-4 md:line-clamp-5 mb-3 md:mb-4 w-full">
+        <p className="text-xs sm:text-[0.8125rem] md:text-sm text-muted-foreground dark:text-zinc-300 leading-relaxed line-clamp-5 mb-4 w-full">
           {displayDescription}
         </p>
 
-        {/* Technologies Badges */}
-        {project.technologies && project.technologies.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 md:gap-2 mb-3.5 md:mb-4.5 max-h-[26px] md:max-h-[32px] overflow-hidden justify-start">
-            {project.technologies.slice(0, 6).map((tech, tIdx) => (
-              <span
-                key={tech.id || tech.name || tIdx}
-                className="inline-flex items-center px-2 sm:px-2.5 md:px-3 py-0.5 md:py-1 rounded-full text-[10px] sm:text-[10.5px] md:text-xs font-mono font-medium border border-border/70 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.04] text-foreground dark:text-zinc-300 whitespace-nowrap"
-              >
-                {tech.name}
-              </span>
-            ))}
-          </div>
-        )}
+        {/* Pinned Bottom Footer: Single-row Tech Badges + CTA Button */}
+        <div className="mt-auto flex flex-col gap-3 shrink-0">
+          {project.technologies && project.technologies.length > 0 && (
+            <div className="flex flex-wrap content-start items-center gap-x-1.5 gap-y-2 h-[1.5rem] md:h-[1.625rem] overflow-hidden justify-start">
+              {project.technologies.slice(0, 8).map((tech, tIdx) => (
+                <span
+                  key={tech.id || tech.name || tIdx}
+                  className="h-[1.5rem] md:h-[1.625rem] inline-flex items-center px-2.5 rounded-full text-[0.65625rem] md:text-[0.6875rem] leading-none font-mono font-medium border border-border/70 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.04] text-foreground dark:text-zinc-300 whitespace-nowrap shrink-0"
+                >
+                  {tech.name}
+                </span>
+              ))}
+            </div>
+          )}
 
-        {/* Action Button: Natural suitable size */}
-        <div className="pt-1.5 md:pt-2 flex items-center justify-start">
-          <Link
-            to={`/projects#${project.slug}`}
-            className={cn(
-              buttonVariants({ variant: 'primary', size: 'default' }),
-              "w-auto inline-flex items-center justify-center font-bold text-xs sm:text-[13px] md:text-sm tracking-wide shadow-sm py-2 md:py-2.5 px-5 md:px-6 hover:shadow-[0_8px_20px_rgba(16,185,129,0.22)] dark:hover:shadow-[0_6px_16px_rgba(16,185,129,0.14)]"
-            )}
-          >
-            <span>{isAr ? 'عرض المشروع' : 'VIEW PROJECT'}</span>
-            <ArrowRight
-              className="w-4 h-4 ml-1.5 rtl:mr-1.5 rtl:ml-0 rtl:rotate-180 text-slate-950 transition-transform duration-200 group-hover:translate-x-1 rtl:group-hover:-translate-x-1"
-            />
-          </Link>
+          <div className="flex items-center justify-start">
+            <Link
+              to={`/projects#${project.slug}`}
+              className={cn(
+                buttonVariants({ variant: 'primary', size: 'sm' }),
+                "h-10 w-auto inline-flex items-center justify-center font-bold text-xs sm:text-[0.8125rem] md:text-sm tracking-wide shadow-sm px-5 md:px-6 hover:shadow-[0_8px_20px_rgba(16,185,129,0.22)] dark:hover:shadow-[0_6px_16px_rgba(16,185,129,0.14)]"
+              )}
+            >
+              <span>{isAr ? 'عرض المشروع' : 'VIEW PROJECT'}</span>
+              <ArrowRight
+                size={16}
+                strokeWidth={1.5}
+                className="ml-1.5 rtl:mr-1.5 rtl:ml-0 rtl:rotate-180 text-slate-950 transition-transform duration-200 group-hover:translate-x-1 rtl:group-hover:-translate-x-1"
+              />
+            </Link>
+          </div>
         </div>
       </div>
     </div>
@@ -267,6 +272,42 @@ const DesktopStackedCard = ({
   const displayDescription = isAr ? project.descriptionAr || project.description : project.description;
   const formattedNumber = String(i + 1).padStart(2, '0');
   const diff = Math.max(0, total - 1 - i);
+  const techCount = project.technologies?.length ?? 0;
+
+  const descSlotRef = useRef<HTMLDivElement>(null);
+  const descTextRef = useRef<HTMLParagraphElement>(null);
+
+  // Dynamically fill all available vertical lines down to the tech badges before truncating with ellipsis
+  useLayoutEffect(() => {
+    const slotEl = descSlotRef.current;
+    const textEl = descTextRef.current;
+    if (!slotEl || !textEl) return;
+
+    const updateClamp = () => {
+      const availH = slotEl.clientHeight;
+      const lineH = parseFloat(getComputedStyle(textEl).lineHeight) || 21;
+      if (availH <= 0 || lineH <= 0) return;
+      const fitLines = Math.max(1, Math.floor((availH - 1) / lineH));
+      textEl.style.webkitLineClamp = String(fitLines);
+    };
+
+    updateClamp();
+
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateClamp) : null;
+    ro?.observe(slotEl);
+
+    let active = true;
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (active) updateClamp();
+      });
+    }
+
+    return () => {
+      active = false;
+      ro?.disconnect();
+    };
+  }, [displayTitle, displayDescription, isAr, techCount]);
 
   return (
     <motion.div
@@ -292,68 +333,78 @@ const DesktopStackedCard = ({
         }}
         className="rounded-2xl border border-slate-200/90 dark:border-white/[0.14] bg-background dark:bg-background shadow-[0_4px_20px_-2px_rgba(0,0,0,0.12),0_12px_36px_-4px_rgba(0,0,0,0.18)] dark:shadow-[0_20px_50px_-10px_rgba(0,0,0,0.9)] overflow-hidden relative w-full"
       >
-        {/* Desktop 12-col split */}
-        <div className="grid grid-cols-12 gap-5 lg:gap-6 px-5 lg:px-6 pt-3 lg:pt-3.5 pb-4 lg:pb-5 items-stretch xl:min-h-[21.875rem] xl:max-h-[21.875rem] xl:h-[21.875rem]">
-          {/* Details Column (5 cols) */}
+        {/* Desktop 12-col split: strictly fixed uniform height & locked minmax(0,1fr) row so no content or image ratio can distort the card */}
+        <div className="relative z-10 grid grid-cols-12 grid-rows-[minmax(0,1fr)] gap-6 p-5 lg:p-6 items-stretch h-[22.5rem] min-h-[22.5rem] max-h-[22.5rem]">
+          {/* Details Column (5 cols): fixed top content zone + pinned bottom badges & CTA */}
           <div
-            className={`col-span-5 flex flex-col justify-between h-full min-h-0 ${isAr ? 'text-right' : 'text-left'
-              }`}
+            className={`col-span-5 flex flex-col h-full min-h-0 overflow-hidden ${isAr ? 'text-right' : 'text-left'}`}
           >
-            <div>
-              <div className="flex items-baseline gap-2.5 sm:gap-3 mb-1 justify-start">
-                <span className="text-2xl lg:text-[2rem] font-black font-sans tracking-tight text-foreground dark:text-white leading-none select-none">
+            {/* Top Content Zone: Meta + Clamped Title + Space-Filled Description */}
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="shrink-0 flex items-baseline gap-2.5 mb-1.5 justify-start">
+                <span className="text-2xl lg:text-[1.875rem] font-black font-sans tracking-tight tabular-nums text-foreground dark:text-white leading-none select-none shrink-0">
                   {formattedNumber}
                 </span>
                 {(project.year || displayCategory) && (
-                  <span className="text-[0.6875rem] font-mono font-bold uppercase tracking-wider text-muted-foreground/80 dark:text-zinc-400 inline-flex items-center gap-1.5 truncate">
+                  <span className="text-[0.6875rem] font-mono font-bold uppercase tracking-wider text-muted-foreground/80 dark:text-zinc-400 inline-flex items-center gap-1.5 min-w-0 truncate">
                     {displayCategory && <span className="truncate">{displayCategory}</span>}
-                    {displayCategory && project.year && <span className="text-muted-foreground/50">•</span>}
-                    {project.year && <span dir="ltr">{project.year}</span>}
+                    {displayCategory && project.year && <span className="text-muted-foreground/50 shrink-0">•</span>}
+                    {project.year && <span dir="ltr" className="tabular-nums shrink-0">{project.year}</span>}
                   </span>
                 )}
               </div>
 
-              <h3 className="text-lg lg:text-[1.45rem] font-bold tracking-tight text-foreground dark:text-white mb-1.5 leading-snug line-clamp-1">
+              <h3 className="shrink-0 text-lg lg:text-[1.3125rem] font-bold tracking-tight text-foreground dark:text-white mb-1.5 leading-[1.28] line-clamp-2">
                 {displayTitle}
               </h3>
 
-              <p className="text-[0.8125rem] lg:text-[0.84375rem] text-muted-foreground dark:text-zinc-300 leading-relaxed line-clamp-4 lg:line-clamp-6 mb-2.5 w-full">
-                {displayDescription}
-              </p>
+              <div ref={descSlotRef} className="flex-1 min-h-0 overflow-hidden">
+                <p
+                  ref={descTextRef}
+                  className="text-[0.8125rem] lg:text-[0.84375rem] text-muted-foreground dark:text-zinc-300 leading-[1.55] line-clamp-6 w-full"
+                >
+                  {displayDescription}
+                </p>
+              </div>
+            </div>
 
+            {/* Pinned Bottom Zone: Single-row Tech Badges + Fixed-position CTA Button */}
+            <div className="mt-auto pt-2.5 shrink-0 flex flex-col gap-2.5">
               {project.technologies && project.technologies.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 mb-2.5 max-h-[1.625rem] overflow-hidden justify-start">
-                  {project.technologies.slice(0, 5).map((tech, tIdx) => (
+                <div className="flex flex-wrap content-start items-center gap-x-1.5 gap-y-2 h-[1.5rem] overflow-hidden justify-start">
+                  {project.technologies.slice(0, 8).map((tech, tIdx) => (
                     <span
                       key={tech.id || tech.name || tIdx}
-                      className="inline-flex items-center px-2 py-0.5 rounded-full text-[0.65625rem] font-mono font-medium border border-border/70 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.04] text-foreground dark:text-zinc-300 whitespace-nowrap"
+                      className="h-[1.5rem] inline-flex items-center px-2.5 rounded-full text-[0.65625rem] leading-none font-mono font-medium border border-border/70 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.04] text-foreground dark:text-zinc-300 whitespace-nowrap shrink-0"
                     >
                       {tech.name}
                     </span>
                   ))}
                 </div>
               )}
-            </div>
 
-            <div className="pt-2 flex items-center justify-start">
-              <Link
-                to={`/projects#${project.slug}`}
-                className={cn(
-                  buttonVariants({ variant: 'primary', size: 'default' }),
-                  "font-bold text-[0.8125rem] tracking-wide shadow-sm hover:shadow-[0_8px_20px_rgba(16,185,129,0.22)] dark:hover:shadow-[0_6px_16px_rgba(16,185,129,0.14)]"
-                )}
-              >
-                <span>{isAr ? 'عرض المشروع' : 'VIEW PROJECT'}</span>
-                <ArrowRight
-                  className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1 rtl:group-hover:-translate-x-1 rtl:rotate-180 text-slate-950"
-                />
-              </Link>
+              <div className="flex items-center justify-start">
+                <Link
+                  to={`/projects#${project.slug}`}
+                  className={cn(
+                    buttonVariants({ variant: 'primary', size: 'sm' }),
+                    "h-10 px-5 font-bold text-[0.8125rem] tracking-wide shadow-sm hover:shadow-[0_8px_20px_rgba(16,185,129,0.22)] dark:hover:shadow-[0_6px_16px_rgba(16,185,129,0.14)]"
+                  )}
+                >
+                  <span>{isAr ? 'عرض المشروع' : 'VIEW PROJECT'}</span>
+                  <ArrowRight
+                    size={16}
+                    strokeWidth={1.5}
+                    className="transition-transform duration-200 group-hover:translate-x-1 rtl:group-hover:-translate-x-1 rtl:rotate-180 text-slate-950"
+                  />
+                </Link>
+              </div>
             </div>
           </div>
 
-          {/* Media Column (7 cols) */}
-          <div className="col-span-7 flex items-stretch h-full shrink-0">
-            <div className="w-full h-full min-h-full rounded-xl overflow-hidden border border-foreground/15 dark:border-white/10 bg-muted/20 shadow-inner group">
+          {/* Media Column (7 cols): locked frame so every preview image scales cleanly without breaking height or borders */}
+          <div className="col-span-7 flex items-center justify-center h-full min-h-0 overflow-hidden">
+            <div className="relative w-full h-full rounded-xl overflow-hidden border border-foreground/15 dark:border-white/10 bg-zinc-100/80 dark:bg-zinc-900/90 shadow-inner group">
               <ProjectMediaVisual project={project} cardIndex={i} />
             </div>
           </div>
