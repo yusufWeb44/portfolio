@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import prisma from '../utils/prisma';
 import { syncSettingsToTranslation } from '../utils/translationSync';
+import { sendTelegramLeadAlert } from '../utils/telegramNotify';
 import {
   sanitizeText,
   sanitizeOptionalText,
@@ -636,6 +637,19 @@ export const createMessage = async (req: Request, res: Response) => {
         subject: sanitizeText(subject),
         content: sanitizeText(content),
       },
+    });
+
+    // 5. Non-blocking Telegram lead alert (fire-and-forget; DB save remains primary)
+    void sendTelegramLeadAlert({
+      name: msg.name,
+      email: msg.email,
+      subject: msg.subject,
+      content: msg.content,
+    }).catch((err) => {
+      console.warn(
+        '[Telegram Notify Warning]',
+        err instanceof Error ? err.message : 'Unexpected alert error'
+      );
     });
 
     res.status(201).json({ success: true, data: msg });
