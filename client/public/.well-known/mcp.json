@@ -1,0 +1,46 @@
+{
+  "name": "aubi-portfolio-mcp",
+  "version": "1.0.0",
+  "description": "Read-only stateless Model Context Protocol server for Yousef Ayoubi (AUBI) — Computer Engineer & Full-Stack Developer at aubi.dev.",
+  "protocolVersion": "2025-03-26",
+  "transport": "streamable-http",
+  "stateless": true,
+  "endpoint": "https://aubi.dev/api/mcp",
+  "knowledgeApi": "https://aubi.dev/api/knowledge",
+  "documentation": {
+    "llms": "https://aubi.dev/llms.txt",
+    "llmsFull": "https://aubi.dev/llms-full.txt"
+  },
+  "capabilities": {
+    "tools": {
+      "listChanged": false
+    }
+  },
+  "tools": [
+    {
+      "name": "get_profile",
+      "description": "Returns public identity, role specialties, location, availability, and profile links for Yousef Ayoubi (AUBI).",
+      "readOnlyHint": true
+    },
+    {
+      "name": "list_projects",
+      "description": "Lists all published portfolio projects with slug, title, category, year, role, techStack, summary, and canonical Case Study URL.",
+      "readOnlyHint": true
+    },
+    {
+      "name": "get_project_case_study",
+      "description": "Returns the full engineering case study for a single published project by slug, including challenge, architectural solution, features, results, and links.",
+      "readOnlyHint": true
+    },
+    {
+      "name": "list_skills_and_services",
+      "description": "Returns structured technical skills (grouped by category plus core stack) and software engineering services offered.",
+      "readOnlyHint": true
+    },
+    {
+      "name": "get_experience",
+      "description": "Returns work experience, co-founder roles, and education timeline entries.",
+      "readOnlyHint": true
+    }
+  ]
+}

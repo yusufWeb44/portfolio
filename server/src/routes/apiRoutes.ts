@@ -13,6 +13,7 @@ import {
 } from '../controllers/portfolioController';
 import { getAbout, updateAbout } from '../controllers/aboutController';
 import { getKnowledge } from '../controllers/knowledgeController';
+import { getMcpMetadata, handleMcpRequest } from '../controllers/mcpController';
 import { getFooter, updateFooter } from '../controllers/footerController';
 import {
   getWorkflowSteps, createWorkflowStep, updateWorkflowStep,
@@ -33,8 +34,10 @@ import {
 
 const router = express.Router();
 
-// AI Knowledge & Authority (Public read-only)
+// AI Knowledge & Remote MCP (Public read-only)
 router.get('/knowledge', getKnowledge);
+router.get('/mcp', getMcpMetadata);
+router.post('/mcp', handleMcpRequest);
 
 // Settings
 router.route('/settings')

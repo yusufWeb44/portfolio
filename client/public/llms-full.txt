@@ -39,7 +39,8 @@ Yousef Ayoubi (AUBI) is a Computer Engineer and Full-Stack Developer based in Is
 ## Detailed Projects
 
 ### 1. AUBI — Developer Portfolio & Custom CMS
-- **Canonical URL:** https://aubi.dev/
+- **Live URL:** https://aubi.dev/
+- **Case Study URL:** https://aubi.dev/projects/developer-portfolio-cms
 - **Category:** Full-Stack Web Application & CMS
 - **Role:** System Architecture & Full-Stack Development
 - **Stack:** React, TypeScript, Tailwind CSS, Vite, Framer Motion, GSAP, Node.js, Express, Prisma ORM, MySQL (TiDB Cloud), Cloudinary
@@ -59,6 +60,7 @@ Yousef Ayoubi (AUBI) is a Computer Engineer and Full-Stack Developer based in Is
 - **Overview:** Applied Artificial Intelligence and Computer Vision project developed under the TÜBİTAK 2209-A undergraduate research program.
 
 ### 4. E4tiq Academy
+- **Case Study URL:** https://aubi.dev/projects/e4tiq-academy
 - **Category:** Full-Stack EdTech Platform, 2026
 - **Role:** Lead Frontend Developer & Technical Service Provider
 - **Stack:** Next.js, TypeScript, Nest.js, Prisma, PostgreSQL
@@ -93,7 +95,9 @@ Yousef Ayoubi (AUBI) is a Computer Engineer and Full-Stack Developer based in Is
 
 ## Structured Data / API
 
-- [Knowledge API (JSON)](https://aubi.dev/api/knowledge): Live structured JSON endpoint returning identity, projects, skills, experience, and services
+- [Knowledge API (JSON)](https://aubi.dev/api/knowledge): Live structured JSON endpoint returning identity, projects, skills, experience, and services.
+- [Remote MCP Server](https://aubi.dev/api/mcp): Stateless Streamable HTTP Model Context Protocol endpoint exposing read-only portfolio tools (`get_profile`, `list_projects`, `get_project_case_study`, `list_skills_and_services`, `get_experience`).
+- [MCP Discovery Card](https://aubi.dev/.well-known/mcp.json): Machine-readable MCP capability and endpoint manifest.
 
 ## Contact & Profiles
 

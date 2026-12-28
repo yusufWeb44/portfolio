@@ -58,6 +58,13 @@ const publicKnowledgeCors = cors({
   credentials: false,
 });
 
+const publicMcpCors = cors({
+  origin: '*',
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Accept', 'Mcp-Session-Id'],
+  credentials: false,
+});
+
 const strictCors = cors({
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
@@ -81,6 +88,12 @@ app.use((req, res, next) => {
     (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS')
   ) {
     return publicKnowledgeCors(req, res, next);
+  }
+  if (
+    req.path === '/api/mcp' &&
+    (req.method === 'GET' || req.method === 'POST' || req.method === 'OPTIONS')
+  ) {
+    return publicMcpCors(req, res, next);
   }
   return strictCors(req, res, next);
 });
